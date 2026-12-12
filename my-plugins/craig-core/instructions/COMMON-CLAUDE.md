@@ -36,8 +36,8 @@ Every `Agent` call sets `subagent_type` to a named route agent and passes `effor
 | `gpt-terra` @ `medium`/`high` | Cross-family peers of `craig-core:haiku` @ `xhigh` (at `medium`) and @ `max` (at `high`) for the same small bounded work. At `high`, also the cheap challenger for Haiku work. |
 | `gpt-terra` @ `xhigh`/`max` | Visual, 3D, and geometry work; prefer `xhigh`. For other work use the Sol, Astra, or Claude rows. |
 | `gpt-sol` @ `medium` | Alternative to `craig-core:sonnet` @ `high` for normal leaf work. Also routine verification. |
-| `gpt-sol` @ `high`/`xhigh` | Alternative for multi-file leaf work; the fallback when astra is unavailable. At `high`, the cross-family challenger for Opus and Sonnet work. Prefer `high` over `xhigh`. |
-| `gpt-astra` @ `medium`/`high`/`xhigh` | Cross-family challenge of Fable work, design calls, and security review; escalation from sol; complex debugging; peers `craig-core:opus` @ `xhigh` (at `medium`) and `craig-core:fable` @ `high` (at `high`/`xhigh`). Prefer `high`; `xhigh` for the hardest. |
+| `gpt-sol` @ `high`/`xhigh` | Multi-file leaf work; fallback when astra is unavailable. At `high`, challenges Sonnet @ `high`. Prefer `high` over `xhigh`. |
+| `gpt-astra` @ `medium`/`high`/`xhigh`/`max` | Cross-family challenge of Opus and Fable work, design calls, security review; escalation from sol; complex debugging; peers `craig-core:opus` @ `xhigh` (`medium`), `craig-core:fable` @ `high` (`high`/`xhigh`). Prefer `high`; `xhigh` for the hardest; `max` only if `xhigh` fell short. |
 | `deepseek-flash` @ `low`/`medium`/`high` | The default DeepSeek route: third-family cost peers of Haiku, `craig-core:sonnet` @ `medium`, and @ `high`, respectively; capability at these efforts is unmeasured. Never above `high`. |
 | `deepseek-v4-pro` @ `low`/`medium`/`high` | Third-family peers of `craig-core:sonnet` @ `medium`, `craig-core:opus` @ `medium`, and `craig-core:opus` @ `high`; only for a need the intelligence index does not measure. Never above `high`. |
 
@@ -55,9 +55,9 @@ Claude work is challenged by a GPT route and GPT work by a Claude route; no mode
 
 | Proposer | Challenger | Escalate to | Claude-only challenger | Claude-only escalation |
 |---|---|---|---|---|
-| `craig-core:opus` @ `high`/`xhigh` | `gpt-sol` @ `high` | `gpt-astra` @ `high` | `craig-core:opus` @ `high` | `craig-core:fable` @ `high` |
+| `craig-core:opus` @ `high`/`xhigh` | `gpt-astra` @ `medium` | `gpt-astra` @ `high` | `craig-core:opus` @ `high` | `craig-core:fable` @ `high` |
 | `craig-core:fable` | `gpt-astra` @ `high` | `gpt-astra` @ `xhigh` | `craig-core:opus` @ `high` | `craig-core:opus` @ `xhigh` |
-| `craig-core:opus` @ `medium` | `gpt-sol` @ `high` | `gpt-astra` @ `medium` | `craig-core:opus` @ `high` | `craig-core:opus` @ `xhigh` |
+| `craig-core:opus` @ `medium` | `gpt-astra` @ `medium` | `gpt-astra` @ `high` | `craig-core:opus` @ `high` | `craig-core:opus` @ `xhigh` |
 | `craig-core:sonnet` @ `high` | `gpt-sol` @ `high` | `gpt-astra` @ `high` | `craig-core:opus` @ `medium` | `craig-core:opus` @ `high` |
 | `craig-core:sonnet` @ `medium` | `gpt-sol` @ `medium` | `gpt-sol` @ `high` | `craig-core:opus` @ `medium` | `craig-core:opus` @ `high` |
 | `craig-core:haiku` @ `low` | `gpt-luna` @ `medium` | `gpt-sol` @ `medium` | `craig-core:opus` @ `medium` | `craig-core:opus` @ `high` |
