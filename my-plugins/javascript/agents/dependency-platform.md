@@ -140,7 +140,7 @@ Verify vulnerability resolved
 - No new lint errors or warnings (`bun run lint`)
 - No security vulnerabilities
 - License compliance verified
-- If the project has a `mutate` script in package.json, run `bun run mutate` after all tests pass
+- If the project has a `mutate` script in package.json, run `bun run mutate` once, after the final full test pass on the finished change
 
 ## Collaboration
 

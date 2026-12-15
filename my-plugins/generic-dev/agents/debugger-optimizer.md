@@ -109,7 +109,7 @@ Research error message → find solution
 ```
 Apply fix using Edit tool
 Run build (if applicable) → verify fix
-Run tests → ensure no regressions
+Recheck the failure, then affected tests → ensure no regressions
 ```
 
 ### 2. Build Failure Debugging
@@ -138,7 +138,7 @@ Apply fix, verify with lint/build
 
 **Get test output:**
 ```
-Run test suite → read failure details
+Reproduce the failure at the narrowest scope that still fails → read failure details
 Identify failing test and error message
 ```
 
@@ -155,7 +155,7 @@ findReferences → check all usage sites for incorrect patterns
 hover → verify expected types at error location
 Verify correct usage patterns
 Apply fix
-Run tests → verify tests pass
+Recheck the failure, then affected tests → verify they pass
 ```
 
 ### 4. Flaky Timer Test Investigation
@@ -216,7 +216,7 @@ Consider describe.sequential for timer test suites
 
 ### 6. Verify Fix Completely
 - All build/compile errors resolved (if applicable)
-- All tests passing
+- All tests passing on the combined fix
 - No linting errors introduced (use the project's lint fix command to auto-fix formatting issues)
 - Related functionality still works
 

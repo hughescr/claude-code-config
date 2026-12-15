@@ -76,13 +76,12 @@ When modifying a function in a file:
 1. Read and understand existing code patterns
 2. Use `LSP documentSymbol` to understand file structure
 3. Use `LSP findReferences` to understand symbol usage
-4. Run the project's lint commands to verify current state
-5. If the project requires compilation (Go, Rust, C++, Java, etc.), run the build command
+4. Run a baseline lint or build only to reproduce a failure
 
 ### After Making Changes
-1. Run appropriate linting tools for the language
-   - **Tip:** Use the project's lint fix script (e.g. `bun run lint:fix`) to automatically fix formatting issues
-2. Run the project's test suite
+1. After a batch of edits, run lint on the changed files, typecheck/compile (Go, Rust, C++, Java, etc.), and the tests for the changed code
+   - **Tip:** Use the project's lint fix script (e.g. `bun run lint:fix`) to automatically fix formatting issues; review its diff
+2. For final validation, require one passing project lint, typecheck/build, and full test suite on the combined change
 3. Verify no new errors introduced
 4. Follow project's code style conventions
 

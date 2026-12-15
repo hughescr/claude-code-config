@@ -163,7 +163,7 @@ Mutation testing verifies that your tests actually catch bugs, not just execute 
 
 ### When to Run
 
-If the project has a `mutate` script in `package.json`, run `bun run mutate` after all tests pass. Mutation testing is a secondary quality gate — tests must pass first.
+If the project has a `mutate` script in `package.json`, run `bun run mutate` once, after the final full test pass on the finished change. Mutation testing is a secondary quality gate — tests must pass first.
 
 ### What It Catches
 

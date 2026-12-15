@@ -18,7 +18,7 @@ These rules apply to every prompt that reaches GPT-6.2 Sol or GPT-6.3 Astra, wha
 
 ## What every brief states
 
-1. The outcome, and the check that proves it (a command to run, a test to pass, a question to answer).
+1. The outcome, and the narrowest check that proves it (a command to run, a test to pass, a question to answer).
 2. The scope limit: which files or subsystems may change, and what must not. State it as a hard limit, with actions that are forbidden outright.
 3. The decisions reserved for the orchestrator, and what to do on reaching one or a limit from item 2: stop that part, finish the rest, report it. Everything else is the agent's to assume and report.
 4. The repo conventions that matter for this task: what to reuse, behaviour that existing callers rely on, the test policy, the style.

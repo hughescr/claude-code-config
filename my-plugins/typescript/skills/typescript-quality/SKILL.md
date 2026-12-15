@@ -70,7 +70,7 @@ If a package has no types and no @types package exists:
 
 ## Quality Checklist
 
-Before completing TypeScript work:
+Before completing the combined TypeScript change, satisfy this checklist once on the final tree. Editor diagnostics are feedback, not proof:
 1. Zero TypeScript errors (check with `bun run typecheck` or watcher)
 2. Zero TypeScript warnings
 3. Proper type annotations on public APIs (no implicit any)

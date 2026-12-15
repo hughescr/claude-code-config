@@ -113,15 +113,15 @@ Use the built-in `LSP` tool for semantic code navigation. All operations require
    replace_symbol_body → modify existing implementations
    ```
 
-3. **Validate**:
-   - Run project lint commands
-   - If compiled language (Go, Rust, C++, Java), run build
-   - Run test suite
+3. **Validate** after a batch of edits:
+   - Run lint on the changed files
+   - Run typecheck, or build if compiled language (Go, Rust, C++, Java)
+   - Run the tests for the changed code
 
 4. **Iterate until clean**:
    - Fix all compilation errors
    - Fix linting errors—use the project's lint fix command to auto-fix formatting issues
-   - Ensure all tests pass
+   - Ensure all tests pass; for final validation, one passing project lint, typecheck/build, and full test suite on the combined change
 
 ### Single-File Iteration
 
@@ -129,12 +129,12 @@ Use the built-in `LSP` tool for semantic code navigation. All operations require
    ```
    LSP documentSymbol(file) → understand structure
    replace_symbol_body → make change
-   Run lint (and build if compiled language) → immediate validation
+   Check editor diagnostics and the focused test → immediate validation
    ```
 
-2. **Final validation**:
+2. **Before moving on**:
    - Ensure no cross-file issues
-   - Run full test suite
+   - Run the tests that cover the file
 
 ### Understanding Call Hierarchies
 

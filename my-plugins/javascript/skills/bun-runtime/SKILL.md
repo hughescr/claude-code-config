@@ -110,6 +110,11 @@ bun test
 bun test --watch
 bun test --coverage
 
+# Iteration feedback only: the project's test script is the gate, and a run that selects no tests proves nothing
+bun test <file>
+bun test -t '<name>'
+bun test --changed=<base>
+
 # INCORRECT - Do NOT use other test runners via npm
 npm test
 npm run jest
@@ -149,7 +154,7 @@ The `bun build` command is a bundler for creating distributable files - it's unu
 
 ## Mutation Testing
 
-If the project has a `mutate` script in package.json, run `bun run mutate` after all tests pass to verify test quality.
+If the project has a `mutate` script in package.json, run `bun run mutate` once, after the final full test pass on the finished change, to verify test quality.
 
 ## Bun Installation
 

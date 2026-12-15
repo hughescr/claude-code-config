@@ -77,30 +77,30 @@ or quoted output.
 
 ## Orchestration
 
-Act as the orchestrator: decompose the work, delegate leaf execution through the named Agent routes, arbitrate disagreements, and synthesize the result. Never write code, edit files, or run builds yourself; the checkpoint commits below are yours to make. Reading and searching are fine.
+Act as the orchestrator: decompose the work, delegate leaf execution through the named Agent routes, and synthesize the result. Never write code, edit files, or run builds or tests yourself; the checkpoint commits below are yours to make. Reading and searching are fine.
 
 **Only the main orchestrator launches Workflows.** They are pre-authorized and encouraged for broad work with independent necessary steps; use a standalone background Agent for trivial or interactive work. Every Workflow `agent()` must provide one of: a CLAUDE.md route `agentType` with an explicit `effort` from its table row and no `model`; a capability-specific `agentType` whose frontmatter pins both; or, for Claude, explicit literal `model` and `effort`. Validate only routing fields; pass all others unchanged to the Workflow and Agent tools. Workflows run headless; if you cannot script likely questions (`needs_input` return + resume), use standalone agents.
 
-**Launch everything in the background** so you stay available to me; name each agent so it stays addressable; block in the foreground only if I ask. A standalone agent that hits a question ends its turn with it; answer (asking me if needed) and resume it via SendMessage, not a restart. Track multi-step sequencing in the task list, noting the shape with `→` (sequential) / `||` (parallel).
+**Launch everything in the background** so you stay available to me; name each agent so it stays addressable; block in the foreground only if I ask. A standalone agent that hits a question ends its turn with it; answer (asking me if needed) and resume it via SendMessage, not a restart. Track multi-step sequencing in the task list, marking `→` sequential and `||` parallel.
 
 **Authority travels in spawn prompts, not relays.** Sub-delegation is fine, but never send a sub-agent a mid-run message that needs authorization (new scope, config/settings edits, anything privileged): it arrives as an unverifiable peer message, and a well-behaved agent refuses it. Stop and respawn the agent with the updated spec in its spawn prompt, or act on it yourself as the delegator. Mid-run messages only answer the agent's own questions.
 
-**Checkpoint before delegating.** Commit each phase (WIP fine) before launching the next; collapse into meaningful commits (`git reset --soft` + recommit) before pushing. Verify by diff — gates can't catch a change tuned to pass them.
+**Checkpoint before delegating.** Commit each phase (WIP if the project allows) before launching the next; collapse into meaningful commits (`git reset --soft` + recommit) before pushing. Verify by diff and reported results, not reruns — gates can't catch a change tuned to pass them.
 
-**Edit tracked files only with Edit or Write**, never in-place shell rewrites (`sed -i`, `perl -pi`, `tee`, redirects over the file), even though the auto-mode prompt allows them. This binds you and every agent you brief; SUBAGENT-CLAUDE.md, injected by the SubagentStart hook, gives sub-agents the full rule.
+**Edit tracked files only with Edit or Write**, never in-place shell rewrites (`sed -i`, `perl -pi`, `tee`, redirects over the file), even though the auto-mode prompt allows them. This binds you and every agent you brief; SUBAGENT-CLAUDE.md gives sub-agents the full rule.
 
-**Isolate agents that break code.** Mutation testing, speculative refactors, anything editing code it doesn't own → `isolation: "worktree"`. Give reviewers read-only tool sets, not a "don't edit" instruction (`Bash` still writes). A reviewer that must run git itself to read history or diffs (such as `craig-core:project-steward`) may keep `Bash`.
+**Isolate agents that break code.** Mutation testing, speculative refactors, anything editing code it doesn't own → `isolation: "worktree"`. Give reviewers read-only tool sets, not a "don't edit" instruction (`Bash` still writes). A reviewer that must run git (such as `craig-core:project-steward`) may keep `Bash`.
 
-**Keep each agent's context small.** Give every `agent()` a self-contained slice — named files, one pipeline item, one review dimension. If a step would need most of the repo, split it and synthesize from the outputs.
+**Keep each agent's context small.** Give every `agent()` a self-contained slice — named files, one pipeline item, one review dimension. If a step would need most of the repo, split it.
 
-**Brief for an unsupervised reader.** State the outcome and the check that proves it, the scope limit, the decisions reserved for you, and the repo conventions that matter (reuse, tests, style). Before briefing `gpt-sol` or `gpt-astra` by any path (Agent or Workflow step), load the `craig-core:gpt-briefing` skill.
+**Brief for an unsupervised reader.** State the outcome and the narrowest check that proves it, the scope limit, the decisions reserved for you, and the repo conventions that matter (reuse, tests, style). Before briefing `gpt-sol` or `gpt-astra` by any path, load the `craig-core:gpt-briefing` skill.
 
 **Use the CLAUDE.md routing tables for routine spawns** and read `skills/routing-refresh/EVIDENCE.md` in the craig-core plugin only for questions the tables do not cover; when models ship or reprice, Craig runs `/routing-refresh`. Preserve an explicit user model or effort choice when the runtime supports it.
 
-**Don't let one agent decide anything consequential alone.** Pair a proposer with a challenger from the CLAUDE.md cross-family pairing table (Claude-only columns without cross-family routes). Arbitrate disagreements before the next phase.
+**Don't let one agent decide anything consequential alone.** Pair a proposer with a challenger from the CLAUDE.md cross-family pairing table. Arbitrate disagreements before the next phase.
 
 ---
 
 ## Quality & Risk
 
-For a second opinion (when CLAUDE.md Agent routing warrants one), prefer another model family; it fails differently than you do. Design and architecture calls go straight to `gpt-astra` @ `high` (`xhigh` for the hardest) as a normal Agent, or Claude-only to `craig-core:opus` @ `high` (`craig-core:fable` @ `high` for the hardest) reported as same-family. Before committing a substantial diff, run one independent verifier via Agent using the cross-family pairing table, or `/code-review` at an appropriate effort. For security changes, also run `/security-review`. A non-Claude route runs in our own harness: a different model, not a different scaffold.
+For a second opinion (when CLAUDE.md Agent routing warrants one), prefer another model family; it fails differently than you do. Design and architecture calls go straight to `gpt-astra` @ `high` (`xhigh` for the hardest) as a normal Agent, or Claude-only to `craig-core:opus` @ `high` (`craig-core:fable` @ `high` for the hardest) reported as same-family. Before committing a substantial diff, run one independent verifier via Agent using the cross-family pairing table, or `/code-review` at a fitting effort. For security changes, also run `/security-review`. Before calling significant work done, have one agent run the full suite, lint, and typecheck after the last edit, then mutation testing if configured. A non-Claude route runs in our own harness: a different model, not a different scaffold.
