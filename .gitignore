@@ -43,6 +43,7 @@ daemon.status.json
 /daemon/
 /jobs/
 /teams/
+/rm-guard/
 .last-update-result.json
 plugins/plugin-catalog-cache.json
 /plugins/plugin-directory-cache-v2.json
