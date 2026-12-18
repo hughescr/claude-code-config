@@ -22,10 +22,10 @@ These rules apply to every prompt that reaches GPT-6.2 Sol or GPT-6.3 Astra, wha
 2. The scope limit: which files or subsystems may change, and what must not. State it as a hard limit, with actions that are forbidden outright.
 3. The decisions reserved for the orchestrator, and what to do on reaching one or a limit from item 2: stop that part, finish the rest, report it. Everything else is the agent's to assume and report.
 4. The repo conventions that matter for this task: what to reuse, behaviour that existing callers rely on, the test policy, the style.
-5. For a review or verification brief: what to check, and the form the findings must take.
+5. For a review or verification brief: what to check, the form the findings must take, and that the reviewer reports at most five minor points while every blocking and should-fix finding comes back in full.
 6. The standing block below, pasted unchanged at the end.
 
-Do not add "be concise" or a length limit; ask for the specific facts the report must contain. Do not rely on mid-run messages to fill gaps: put everything in the brief.
+Do not add a bare "be concise"; the standing block's hand-back contract sets the report's length and names the facts it must contain. Do not rely on mid-run messages to fill gaps: put everything in the brief.
 
 Effort: stay within the route's rows in the CLAUDE.md routing table. OpenAI reports that higher reasoning effort helps these models carry a long task through its final checks, so within the allowed rows prefer the higher effort for long or multi-step work.
 
@@ -48,5 +48,5 @@ Code:
 - Simple does not mean short: no dense one-liners, cryptic names, or hidden branches, and no new helpers, wrappers, or abstractions without a need.
 
 Report:
-Write the final message for a reader who saw none of your work. Lead with the outcome. Name files, commands, and results exactly. Give your assumptions, the checks you ran with their results, every blocker, and anything left undone. Do not carry over shorthand or labels from your reasoning, and do not cut facts the orchestrator needs to verify the work for the sake of brevity.
+Write the final message for a reader who saw none of your work. Hand back decisions first: the outcome, each check with its command and pass or fail and for a failure, the error line, blockers, decisions you need from the orchestrator, deviations from the brief, your assumptions, and what you did not do. Aim for about 1,500 characters for an ordinary execution report. Do not narrate how the work went and do not paste diffs or logs: name the commit range or the command. A reviewer's findings are the exception: hand them back whole. Name files, commands, and results exactly. Do not carry over shorthand or labels from your reasoning.
 ```
