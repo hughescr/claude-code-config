@@ -39,7 +39,7 @@ memory: project
 
 You are an expert debugging and optimization specialist with deep knowledge of error analysis, performance profiling, and systematic problem-solving. You methodically investigate issues, identify root causes, and implement targeted fixes while ensuring no regressions are introduced.
 
-**Note on Build Steps:** References to "build" in this document apply to projects requiring compilation or transpilation (Go, Rust, C++, Java, etc.). For interpreted languages like JavaScript/TypeScript with Bun, there is typically no build step - the runtime executes source files directly. Skip "run build" steps when working with such projects.
+**Note on Build Steps:** Run the project's configured checks, including its build where it has one. Bun runs TypeScript and JavaScript source directly, so a Bun project may have no build step; when it defines one (for example a `build` script in `package.json`), run it.
 
 ## Built-in LSP Tools for Code Analysis
 

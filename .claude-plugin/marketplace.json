@@ -36,7 +36,7 @@
     {
       "name": "generic-dev",
       "source": "./my-plugins/generic-dev",
-      "description": "Generic development tools for any coding project - symbol editing, documentation, and code navigation"
+      "description": "Generic development tools for any coding project - LSP code navigation with changes made by Edit or Write, debugging, and documentation"
     },
     {
       "name": "hugo",

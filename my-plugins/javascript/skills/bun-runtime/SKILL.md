@@ -120,37 +120,15 @@ npm test
 npm run jest
 ```
 
-#### Fake Timers for Timer Tests
+#### Timer Tests
 
-When testing code with `setTimeout`, `setInterval`, or `Date`, **always use fake timers**:
+For tests involving `setTimeout`, `setInterval`, or `Date`, follow the timer policy and patterns in the **testing-standards** skill.
 
-```javascript
-import { jest } from 'bun:test';
+## Build Step
 
-beforeEach(() => { jest.useFakeTimers(); });
-afterEach(() => { jest.useRealTimers(); });
+Bun runs source files directly: it executes TypeScript natively, JavaScript runs as-is, and development needs no bundling. `bun build` is a bundler for creating distributable files.
 
-jest.advanceTimersByTime(1000);  // Advance fake time
-jest.runAllTimers();             // Run all pending timers
-jest.setSystemTime(new Date()); // Mock Date.now()
-```
-
-**Never rely on real timers in tests** - they cause slow, flaky, non-deterministic results.
-
-**Concurrency warning**: Fake timers are global state. Tests using fake timers should not run in parallel. Use `describe.sequential` or ensure proper cleanup in `afterEach`.
-
-See the **testing-standards** skill for comprehensive patterns and examples.
-
-## No Build Step Required
-
-Unlike traditional JavaScript/TypeScript workflows, Bun runs source files directly:
-- **No transpilation**: Bun executes TypeScript natively
-- **No compilation**: JavaScript runs as-is
-- **No bundling for development**: Only bundle (`bun build`) when packaging for distribution
-
-This means the "build step" mentioned in generic development workflows does NOT apply to Bun projects. Skip any "run build" instructions when using Bun.
-
-The `bun build` command is a bundler for creating distributable files - it's unusual to need this during normal development.
+Run the project's configured checks, including its build where it has one.
 
 ## Mutation Testing
 

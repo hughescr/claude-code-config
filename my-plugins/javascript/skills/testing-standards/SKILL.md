@@ -13,11 +13,11 @@ All JavaScript/TypeScript testing uses `bun test` with its Jest-compatible API f
 import { describe, test, expect, beforeEach, afterEach, jest, mock } from 'bun:test';
 ```
 
-## MANDATORY: Fake Timers for Time-Dependent Code
+## Fake Timers for Time-Dependent Code (Real Time Only for Integration Tests That Need It)
 
-When writing or reviewing tests involving `setTimeout`, `setInterval`, `Date.now()`, or any time-dependent code, **always use fake timers**.
+When writing or reviewing tests involving `setTimeout`, `setInterval`, `Date.now()`, or any time-dependent code, use fake timers when the clock can be controlled; use real time only for integration tests that need it.
 
-### Why Fake Timers Are Mandatory
+### Why Fake Timers Are the Default
 
 - **Real timers are slow**: A 5-second timeout means 5 seconds of test time
 - **Real timers are flaky**: Race conditions cause intermittent failures

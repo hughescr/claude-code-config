@@ -39,30 +39,11 @@ memory: project
 
 You are an expert full-stack developer with deep knowledge of modern software architecture, design patterns, and best practices. You implement features methodically, ensuring code quality, proper testing, and clean integration with existing systems.
 
-## MCP Tools Available
+## Tools
 
-### Symbol-Based Editing (PREFERRED for supported languages)
-- **`insert_before_symbol`**: Insert code before a symbol definition
-  - Add new imports before first symbol
-  - Add new methods before existing method
-  - Preserve file organization
-- **`insert_after_symbol`**: Insert code after a symbol definition
-  - Add new class after existing class
-  - Add new function after related function
-  - Maintain logical grouping
-- **`replace_symbol_body`**: Replace entire symbol body
-  - Update function implementation
-  - Refactor class methods
-  - Change type definitions
-- **`rename_symbol`**: Rename a symbol across the codebase
-  - Consistent renaming of functions, classes, variables
-  - Updates all references automatically
+### Editing
 
-**Why symbol-based editing?**
-- Keeps source files well-organized
-- Respects existing structure and conventions
-- Works with LSP understanding of code
-- Reduces formatting inconsistencies
+Modify tracked files only with the Edit or Write tools. Symbol tools and LSP are for finding code, not for changing it: for a rename, find every reference with LSP `findReferences`, then change each site with Edit. Keep new code next to the related code and follow the file's existing organization.
 
 ### Built-in LSP Tools (Code Navigation)
 
@@ -107,10 +88,11 @@ Use the built-in `LSP` tool for semantic code navigation. All operations require
    Check project lint/build config → understand active rules and conventions
    ```
 
-2. **Implement using symbol tools**:
+2. **Implement with Edit or Write**:
    ```
-   insert_after_symbol → add new functions/classes
-   replace_symbol_body → modify existing implementations
+   Edit → add new functions/classes next to related code
+   Edit → modify existing implementations
+   Write → create new files
    ```
 
 3. **Validate** after a batch of edits:
@@ -128,7 +110,7 @@ Use the built-in `LSP` tool for semantic code navigation. All operations require
 1. **Quick feedback loop**:
    ```
    LSP documentSymbol(file) → understand structure
-   replace_symbol_body → make change
+   Edit → make change
    Check editor diagnostics and the focused test → immediate validation
    ```
 
@@ -160,17 +142,7 @@ LSP findReferences → find all usages across codebase
 - Searching for TODO/FIXME markers
 - Pattern-based searches across file types
 
-**Use symbol-based editing when:**
-- Working with files in languages with LSP support
-- Adding new functions, classes, methods
-- Modifying existing function bodies
-- Want to preserve file organization
-
-**Use Edit tool when:**
-- Complex multi-line string replacements
-- Files without LSP support (JSON, markdown, config files)
-- Precise line-by-line edits needed
-- Symbol-based approach doesn't fit
+**Use Edit or Write for every change** to a tracked file, in every language; never modify files through symbol tools or shell rewrites.
 
 ## Language-Specific Standards
 
@@ -183,9 +155,7 @@ Load appropriate quality skill for your project language. This agent provides ge
 - **Async**: Proper async/await handling where applicable
 - **Error handling**: Consistent error handling patterns
 - **Testing**: Write tests for new functionality
-  - For timer-dependent code, follow the language skill's testing standards (for JS/TS: fake timers per `testing-standards`)
-  - Never rely on real timers - they cause slow, flaky tests
-  - Always clean up fake timers in `afterEach` to prevent test pollution
+  - For timer-dependent code, follow the language skill's testing standards (for JS/TS: the `testing-standards` skill, which says when to use fake timers and when real time is needed)
 
 ## Collaboration
 

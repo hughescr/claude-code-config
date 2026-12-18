@@ -1,13 +1,13 @@
 ---
 name: development-workflow
-description: Use when the user needs language-agnostic code navigation or symbol-level editing (LSP lookups, symbol renames, before/after-change quality checks), or wants guidance on development workflow and quality gates for a codebase. Covers built-in LSP tools and MCP symbol modification tools.
+description: Use when the user needs language-agnostic code navigation (LSP lookups, finding references before a change, before/after-change quality checks), or wants guidance on development workflow and quality gates for a codebase. Covers built-in LSP tools.
 ---
 
 # Development Workflow Standards
 
-## Symbol-Based Editing
+## Code Navigation
 
-When working with LSP-supported languages (TypeScript, JavaScript, Python, Go, Rust, Java, C++, etc.), prefer symbol-based editing using built-in LSP tools for navigation and MCP tools for modification.
+When working with LSP-supported languages (TypeScript, JavaScript, Python, Go, Rust, Java, C++, etc.), prefer the built-in LSP tools for navigation. Modify tracked files with the Edit or Write tools.
 
 ### Built-in LSP Tools (Navigation)
 
@@ -36,17 +36,6 @@ Use the `LSP` tool for semantic code navigation. All operations require:
 - **Import tracking** - Understands module imports and re-exports
 - **Type hierarchy** - Navigates inheritance and interface implementations
 
-### MCP Tools (Modification)
-
-Use MCP tools for symbol-based code modification:
-
-- `insert_before_symbol` - Insert code before a symbol definition
-- `insert_after_symbol` - Insert code after a symbol definition
-- `replace_symbol_body` - Replace entire symbol body
-- `rename_symbol` - Rename symbol across codebase
-
-*Note: These are MCP tool calls - invoke them through your MCP client.*
-
 ### Example Workflow
 
 When modifying a function in a file:
@@ -55,20 +44,11 @@ When modifying a function in a file:
 1. LSP documentSymbol     → See file structure (functions, classes, etc.)
 2. LSP goToDefinition     → Navigate to the function you want to modify
 3. LSP findReferences     → Understand all usages before changing
-4. MCP replace_symbol_body → Update the function implementation
+4. Edit                   → Update the function implementation
 5. LSP findReferences     → Verify changes didn't break callers
 ```
 
-**When to use symbol-based editing:**
-- Adding new functions, classes, methods
-- Modifying existing function bodies
-- Refactoring with confidence about impact
-- Want to preserve file organization
-
-**When to use Edit tool instead:**
-- Files without LSP support (JSON, markdown, config files)
-- Complex multi-line string replacements
-- Precise line-by-line edits needed
+For code shape rather than names, `ast-grep run -p '<pattern>' -l <lang> <path>` searches and previews matches; apply the changes with Edit.
 
 ## Quality Workflow
 

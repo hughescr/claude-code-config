@@ -6,13 +6,13 @@ Generic development tools for any coding project using Claude Code.
 
 | Agent | Model | Description |
 |-------|-------|-------------|
-| **feature-developer** | sonnet | Feature implementation with symbol-based editing |
+| **feature-developer** | sonnet | Feature implementation with LSP navigation and Edit-or-Write changes |
 | **debugger-optimizer** | sonnet | Debugging and performance optimization |
 | **documentation-platform** | sonnet | Technical documentation creation |
 
 ## Skills
 
-- **development-workflow**: Generic development patterns and symbol-based editing
+- **development-workflow**: Generic development patterns, LSP code navigation, and quality gates
 
 ## Injected Coding Instructions
 
@@ -33,7 +33,7 @@ Code navigation is handled via Claude Code's built-in LSP integration:
 
 ## MCP Tools (via DevTools)
 
-- Symbol editing: `insert_before_symbol`, `insert_after_symbol`, `replace_symbol_body`, `rename_symbol`
+- Symbol editing tools (`insert_before_symbol`, `insert_after_symbol`, `replace_symbol_body`, `rename_symbol`) are offered but not used: tracked files change only through Edit or Write
 - Documentation: `resolve-library-id`, `query-docs`
 - Security: `get-github-advisory`, `get-package-advisories`, `search-github-advisories`
 
