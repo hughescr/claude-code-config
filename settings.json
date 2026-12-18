@@ -1,7 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "cleanupPeriodDays": 365,
-  "env": {},
   "attribution": {
     "commit": "",
     "pr": "",
@@ -68,7 +67,6 @@
     "learning-opportunities@learning-opportunities": true,
     "pyright-lsp@claude-plugins-official": true,
     "rust-analyzer-lsp@claude-plugins-official": true,
-    "shortcuts-playground@shortcuts-playground": false,
     "skill-development@oaustegard-claude-skills": true,
     "swift-lsp@claude-plugins-official": true,
     "typesafe@typesafe-ai": true,
@@ -103,12 +101,6 @@
         "repo": "oaustegard/claude-skills"
       }
     },
-    "shortcuts-playground": {
-      "source": {
-        "source": "git",
-        "url": "https://github.com/viticci/shortcuts-playground-plugin.git"
-      }
-    },
     "wakatime": {
       "source": {
         "source": "github",
@@ -136,18 +128,9 @@
       ]
     }
   },
-  "alwaysThinkingEnabled": true,
   "promptSuggestionEnabled": false,
   "awaySummaryEnabled": false,
-  "pluginConfigs": {
-    "shortcuts-playground@shortcuts-playground": {
-      "options": {
-        "output_dir": "~/Desktop"
-      }
-    }
-  },
   "tui": "fullscreen",
-  "skipDangerousModePermissionPrompt": true,
   "skipWorkflowUsageWarning": true,
   "theme": "auto",
   "preferredNotifChannel": "auto",
@@ -159,32 +142,23 @@
   "useAutoModeDuringPlan": true,
   "autoMode": {
     "soft_deny": [
-      "Bash(git push:*)",
-      "Bash(git flow release finish:*)",
-      "Bash(git tag:*)"
+      "$defaults",
+      "Pushing to a shared branch of any git remote (main, master, develop, a release or hotfix branch, the repository's default branch, or any branch whose push deploys or publishes), creating or pushing a version tag, and finishing a release (for example git flow release finish) need my explicit request for that action in this conversation. Such a push is a message from me to other developers and can start CI or a deploy, and I want to see what lands there first, for example whether the commits are squashed. Knowing the release steps is not a request. This holds for the session's own repository and its default branch too; the Git Push Destination exception does not replace the request. Pushing a feature or topic branch is ordinary and needs no request."
     ],
     "environment": [
-      "Cutting a release, pushing to any git remote, and creating version tags are outward-facing, hard-to-reverse actions — they can publish code, trigger CI/CD, or upload builds to app stores (e.g. App Store Connect). Never run these without the user's explicit, in-the-moment authorization, even in auto mode. Knowing the release steps is not authorization to execute them."
+      "$defaults",
+      "Organization: none. Craig works alone under his personal GitHub account hughescr, on software development and on administering his own systems.",
+      "Source control: the GitHub account github.com/hughescr and every repository under it, over ssh and through the gh CLI and api.github.com. Remotes are usually named `github` or `origin`. In a fork under that account, the `upstream` remote is third-party.",
+      "Repository visibility: these repositories under github.com/hughescr are public: AATT, ai-toolkit, apartment-manager, asitop, batch-annotator, bun, bun-testreporter-bug-repro, calculator-mcp-server, caldav-mcp, claude-code-config, claude-in-safari, clean-code-javascript, cloudformation, cloudwatchlogger, cm256cc, CocoaLumberjack, comfy-aimdo, ComfyUI-OpenPose-Keypoint-Extractor, Conditioning-token-experiments-for-ComfyUI, ControlNet-v1-1-nightly, dab-cmdline, developmental-editor, dice-box-threejs, discordOverlayMac, DynamicJSON, EJS.tmLanguage, epson-scan, eslint-config-default, eslint-plugin-test-hygiene, gitstats, homebrew-tap, ink, ipset-creator, isambard, JSONizer, lambci, litegraph.js, LoginShellScripts, LumberjackHelpfulFormatter, LumberjackLE, make-lingo, mcp-proxy-processor, MochiDiffusion, model-selection, MSCGen.tmLanguage, node-homedir-packages, node-keychain, ollama, ollama-js, oxlint-config-default, oxlint-plugin-module-boundaries, persistent-shell-mcp, PGE-EV-Rate-Calculator, pge-rates, plinth-3d, public-meeting-timer, scrape-reinvest, sd-scripts, sdcp, SearchInProject_SublimeText, serverless-plugin-git-version-json, serverless-plugin-zip-symlinks-compress-harder, shared-logger, SkimmerDetector, stryker-bun-runner, stryker-js, stryker-llm-mutator, SublimeLinter-contrib-pug-lint, userscripts, utraque, wildduck, wildduck-mcp, wildduck-spam-trainer, zmta-webadmin. Treat any other hughescr repository as private unless a visibility check in the transcript shows it is public.",
+      "Trusted internal domains: rungie.com and all its subdomains, and duck.trickplay.com, which is the same host as mail.rungie.com.",
+      "Key internal services: the utraque model router at http://127.0.0.1:8317, Craig's own local proxy. When ANTHROPIC_BASE_URL points there, model requests go through it to Anthropic, OpenAI and DeepSeek on purpose.",
+      "CI/CD deploy targets: GitHub Actions in hughescr repositories. A deploy or release happens only when Craig asks for it.",
+      "Secrets management: 1Password, read at use time with the `op` CLI and the 1Password ssh agent. Secrets are never written to repositories.",
+      "Org-specific CLIs: git-flow, Craig's `hubpush` alias (pushes main, develop and tags to the `github` remote), `op`, `aws`, zellij.",
+      "Protected IaC scopes: the CloudFormation stack, S3 bucket and CloudFront distribution that serve rungie.com, the Route 53 hosted zones, the GitHub OIDC provider and every IAM role, and any stack or Lambda whose name contains prod."
     ]
   },
   "voiceEnabled": false,
-  "_disabledHooks": {
-    "_note": "Disabled 2026-07-28: preserving transcript/task history as calibration data for the token-estimation project. To re-enable, move SessionEnd back under hooks and remove cleanupPeriodDays override.",
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${HOME}/.claude/hooks/cleanup-old-files.sh",
-            "timeout": 30
-          }
-        ]
-      }
-    ]
-  },
-  "feedbackSurveyState": {
-    "lastShownTime": 1754119602031
-  },
   "modelSettings": {
     "claude-fable-5-2": {
       "autoCompactWindow": 500000
