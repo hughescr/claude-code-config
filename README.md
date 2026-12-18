@@ -24,7 +24,7 @@ add the marketplace (`hughescr/claude-code-config`) with automatic sync to reach
 
 Locally, `settings.json` registers this directory itself as the `craigs-claude-plugins`
 marketplace (a `directory` source in `extraKnownMarketplaces`). That makes every plugin
-**available but not enabled**; `settings.json` enables only `craig-core`, `bluesky` and
+**available but not enabled**; `settings.json` enables only `craig-core`, `bluesky`, `git-guard` and
 `mods-probe` globally. A project opts in to others with a per-project `enabledPlugins` entry (e.g.
 `"hugo@craigs-claude-plugins": true` in the project's `.claude/settings.json`), which replaces the `.claude-mixins`
 mechanism — though `.claude-mixins` files are still honored by the `claude-smart.sh` shim. Plugin manifests carry no
@@ -33,9 +33,9 @@ mechanism — though `.claude-mixins` files are still honored by the `claude-sma
 ## Surfaces
 
 - **Mac CLI and Desktop Code** load `~/.claude` directly. The CLI gets the utraque proxy only through `claude-smart.sh`, so cross-family routes work only in sessions it launches. Desktop Code never goes through the launcher: `ANTHROPIC_BASE_URL` is `https://api.anthropic.com` there, and its verified session listed no `gpt-*` or `deepseek-*` agent types. `settings.json` hooks (plugin-skill approval) run only on these two; the git-guard mod loads from the installed plugin when the hooks-modules flag is on. On the Mac, an installed plugin shadows its `@synced` copy from claude.ai, so nothing loads twice.
-- **Claude app** (chat and Cowork) gets only plugins synced to the claude.ai account, and the craig-core SessionStart and SubagentStart hooks inject the instructions. Agents and hook context can arrive a moment after the session starts, so check again before assuming they are missing. Skills arrive through the sync, not uploads (`syncClaudeAiSkills: false` stops the upload sync). The app has no shell on the Mac, and its Mac-side tools (local MCP servers, granted folders, browser, computer use) work only while the Claude Desktop app is open. Make Mac changes in Claude Code (CLI, Desktop Code, or Remote Control from the phone). Do not enable `mods-probe` in the Claude app; it is a Mac-only diagnostic.
+- **Claude app** (chat and Cowork) gets only plugins synced to the claude.ai account. Where it loads craig-core's hooks module, the module injects the instructions as on the Mac. Where it runs only command hooks, craig-core's SessionStart fallback injects `MAIN-CLAUDE.md`, `COMMON-CLAUDE.md` and a notice that names the other files to read; sub-agents then get no craig-core text, and Agent calls are not checked for route and effort. Agents and hook context can arrive a moment after the session starts, so check again before assuming they are missing. Skills arrive through the sync, not uploads (`syncClaudeAiSkills: false` stops the upload sync). The app has no shell on the Mac, and its Mac-side tools (local MCP servers, granted folders, browser, computer use) work only while the Claude Desktop app is open. Make Mac changes in Claude Code (CLI, Desktop Code, or Remote Control from the phone). Do not enable `mods-probe` in the Claude app; it is a Mac-only diagnostic.
 - **Cloud sessions** (claude.ai/code) get the cloned repo's committed `.claude/`, the environment's variables and setup script, and the account's synced plugins. They cannot reach the proxy, which listens on the Mac's `127.0.0.1`, and `ANTHROPIC_BASE_URL` must be set before Claude Code starts, so routing there is Claude-only.
-- **Untested:** the route-effort hook on Desktop Code and cloud, and `routing-refresh` on the Claude app and cloud. The route-effort hook is verified on the Mac CLI (it enforces effort) and the Claude app (it allows a call without effort). SubagentStart is verified on Desktop Code, cloud and the Claude app.
+- **Untested:** craig-core's hooks module (instruction loading and the route-and-effort check) on Desktop Code, cloud and the Claude app, and `routing-refresh` on the Claude app and cloud. The module, its sub-agent path and its route check are verified on the Mac CLI only; the shell hooks that it replaced were verified on more surfaces, and that does not carry over to it.
 - **After changing instructions, hooks or plugins,** check a fresh session on each surface: instructions appear once, every `craig-core:*` agent is listed, and each skill loads once. The Claude app and cloud need Craig to check.
 
 ## Plugin Structure
@@ -53,7 +53,7 @@ my-plugins/<plugin-name>/
 ```
 
 Current plugins:
-- **craig-core** - Global instructions (CLAUDE.md, MAIN-CLAUDE.md, SUBAGENT-CLAUDE.md) injected at session and sub-agent start, the Claude route agents (`craig-core:<route>`), and the my-writing-style and routing-refresh skills; see `my-plugins/craig-core/README.md`
+- **craig-core** - Craig's instructions (the global CLAUDE.md, and a hooks module that loads the main-session, sub-agent, routing, git and code instructions by role and project type), the Claude route agents (`craig-core:<route>`), and the my-writing-style and routing-refresh skills; see `my-plugins/craig-core/README.md`
 - **bluesky** - Read Bluesky posts, threads, profiles and search; draft in Craig's voice and post as @craig.rungie.com after a preview and explicit confirmation (a Node CLI plus the `bluesky` and `bluesky-voice` skills); see `my-plugins/bluesky/README.md`
 - **generic-dev** - General development agents and skills
 - **hugo** - Hugo static site generator support (agents, commands, hooks, skills)
@@ -105,5 +105,5 @@ no plugin sources live there anymore.)
 - `agents/` - The cross-family route agents (`gpt-*`, `deepseek-*`); local only, they need the utraque proxy
 - `claude-smart.sh` - Thin launcher shim (project detection, mixins, private settings file, update-on-launch, utraque proxy env)
 - `hooks/` - Global hook scripts (plugin-skill approval, mods flag reconcile, utraque health)
-- `tests/` - Hook test runner (`tests/hooks-test.sh`); craig-core's hook tests are in `my-plugins/craig-core/tests/`
+- `tests/` - Hook test runner (`tests/hooks-test.sh`); craig-core's hook, module and budget tests are in `my-plugins/craig-core/tests/`
 - `UTRAQUE-SETTINGS-DELTA.md` - How the utraque proxy is wired in at launch

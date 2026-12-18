@@ -14,9 +14,9 @@ Generic development tools for any coding project using Claude Code.
 
 - **development-workflow**: Generic development patterns, LSP code navigation, and quality gates
 
-## Injected Coding Instructions
+## Coding Instructions
 
-`hooks/inject-coding.sh` injects `instructions/CODING.md` (code search guidance: `ast-grep` for code shape, LSP for definitions and references) into the main session at `SessionStart` and into every sub-agent at `SubagentStart`. Edit that file to change what coding sessions are told. Tests: `bash tests/inject-coding.test.sh`.
+The coding instructions (code search with `ast-grep` and LSP, language choice, tests and review) live in craig-core's `instructions/CODE.md`, `CODE-MAIN.md` and `CODE-SUBAGENT.md`. craig-core's hooks module loads them in every code project, whether or not this plugin is loaded; this plugin has no hooks.
 
 ## Built-in LSP Tools
 
@@ -39,4 +39,4 @@ Code navigation is handled via Claude Code's built-in LSP integration:
 
 ## Usage
 
-This plugin is automatically loaded for JavaScript and TypeScript projects. For other languages, add `generic-dev` to your `.claude-mixins` file or `CLAUDE_MIXINS` environment variable.
+`claude-smart.sh` loads this plugin automatically in a code project: a directory holding any of `package.json`, `tsconfig.json`, `Cargo.toml`, `go.mod`, `Package.swift`, `*.xcodeproj`, `CMakeLists.txt`, `compile_commands.json`, `pyproject.toml`, `deno.json` or `bunfig.toml`. Elsewhere, add `generic-dev` to your `.claude-mixins` file or `CLAUDE_MIXINS` environment variable.

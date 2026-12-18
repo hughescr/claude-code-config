@@ -5,51 +5,122 @@ Code tab, the Claude app (chat and Cowork), and cloud sessions.
 
 | Part | Contents |
 |---|---|
-| `instructions/` | `COMMON-CLAUDE.md` (the global CLAUDE.md), `MAIN-CLAUDE.md` (main session), `SUBAGENT-CLAUDE.md` (sub-agents). The only copy of each. |
-| `hooks/` | `inject-instructions.sh`, run by `hooks.json` at SessionStart and SubagentStart; `require-route-effort.sh`, run before every Agent call; `clean-session-env.sh`, run at SessionEnd. |
+| `instructions/` | `COMMON-CLAUDE.md` (the global CLAUDE.md), `MAIN-CLAUDE.md` (main session), `SUBAGENT-CLAUDE.md` (sub-agents), `ROUTING.md` (the routing and pairing tables), `GIT.md`, `GIT-MAIN.md` (git repositories), `CODE.md`, `CODE-MAIN.md`, `CODE-SUBAGENT.md` (code projects), and `budget.json` (their character budgets). Each rule lives in exactly one file. |
+| `hooks/` | The hooks module `register.ts` (with `load.ts` and `loadout.ts`), which loads the instructions and checks every Agent call's route and effort; `inject-instructions.sh`, the SessionStart fallback for sessions without mods; `clean-session-env.sh`, run at SessionEnd. Command hooks run only at session start and end. |
 | `agents/` | The Claude route agents (`opus`, `sonnet`, `haiku`, `fable`: one per model, pinning the model and no effort) and `craig-core:project-steward` (pins both). Plugin agents are namespaced: `subagent_type: "craig-core:sonnet", effort: "high"`. |
 | `skills/` | `my-writing-style` (invoked as `craig-core:my-writing-style`), `routing-refresh` (Craig runs `/routing-refresh`; its `EVIDENCE.md` holds the facts behind the routes and the rarer routing rows), and `gpt-briefing` (how to brief `gpt-sol` and `gpt-astra`; MAIN-CLAUDE.md tells the orchestrator to load it before the first brief to either model). |
-| `tests/` | `inject-instructions.test.sh`, `require-route-effort.test.sh`, `clean-session-env.test.sh`. |
+| `tests/` | `instructions.test.ts` and `route-effort.test.ts` (the module, under `claude plugin test`), `budget.ts` (the instruction budgets, under bun) and `budget.test.sh` (its checks of a broken budget file), `inject-instructions.test.sh`, `routes.test.sh` (the route list against the agent files and ROUTING.md), `clean-session-env.test.sh`. |
 
 The cross-family route agents (`gpt-*`, `deepseek-*`) are not here: they live in `~/.claude/agents/` on Craig's Mac,
-because they only work through the local utraque proxy. CLAUDE.md's Route availability rule says when they may be
+because they only work through the local utraque proxy. ROUTING.md's Route availability rule says when they may be
 used; everywhere else the pairing table's Claude-only columns apply.
 
 ## How the instructions load
 
-| Surface | CLAUDE.md (common) | MAIN / SUBAGENT |
-|---|---|---|
-| Craig's Mac (CLI, Desktop Code tab) | Natively: `~/.claude/CLAUDE.md` is a tracked symlink to `instructions/COMMON-CLAUDE.md`, which Claude Code loads for the session, sub-agents and Workflow agents. The hook sees this and skips it. | Hook |
-| Claude app (chat and Cowork), cloud sessions | Hook | Hook |
+Each file is loaded only for the role and project type it applies to:
 
-At each event the hook runs once per part (`common`, `role`, `project`), because Claude Code caps every
-`additionalContext` string at 10,000 characters and replaces a longer one with a 2,000-character preview. Keep
-`COMMON-CLAUDE.md` and `MAIN-CLAUDE.md` well under that: the tests fail when an injected part reaches the cap.
+| File | Main session | Sub-agent | Where |
+|---|---|---|---|
+| `COMMON-CLAUDE.md` | yes | yes | every project |
+| `MAIN-CLAUDE.md`, `ROUTING.md` | yes | no (a sub-agent reads `ROUTING.md` before its first Agent call) | every project |
+| `SUBAGENT-CLAUDE.md` | no | yes | every project |
+| `GIT.md` | yes | yes | in a git repository |
+| `GIT-MAIN.md` | yes | no | in a git repository |
+| `CODE.md` | yes | yes | in a code project |
+| `CODE-MAIN.md` / `CODE-SUBAGENT.md` | main / sub-agent | | in a code project |
 
-- `common` injects `COMMON-CLAUDE.md` unless `~/.claude/CLAUDE.md` resolves to a craig-core common file (this
-  plugin's, a `*/craig-core/instructions/COMMON-CLAUDE.md` anywhere, or a byte-identical copy). The broad match matters
-  locally: Claude Code runs the plugin from a cached copy under `~/.claude/plugins/cache/`, while the symlink points
-  into `~/.claude/my-plugins/craig-core`.
-- `role` injects `MAIN-CLAUDE.md` (SessionStart) or `SUBAGENT-CLAUDE.md` (SubagentStart), then one line saying whether
-  the cross-family routes are usable in this session: `ANTHROPIC_BASE_URL` is `http://127.0.0.1:8317` and
-  `~/.claude/agents/` holds `gpt-*` or `deepseek-*` agents.
-- `project` injects the project's own `.claude/MAIN-CLAUDE.md` or `.claude/SUBAGENT-CLAUDE.md`, if it has one.
+A git repository is any folder `$.vcs.detect` places in a git working copy (a subdirectory or a worktree too). A code
+project has a marker file in the folder or at the repository root: `package.json`, `tsconfig.json`, `Cargo.toml`,
+`go.mod`, `Package.swift`, `*.xcodeproj`, `CMakeLists.txt`, `compile_commands.json`, `pyproject.toml`, `deno.json`
+or `bunfig.toml` (a directory of one of those names does not count). The fixed names are checked all at once and the
+first hit answers; a folder is listed only to look for `*.xcodeproj`. Within a turn a folder is detected once, except
+that a sub-agent's start and a session's start, clear or compaction detect afresh and keep that answer for the
+rebuilt `prompt.context`. When detection fails, the folder counts as both, so an
+error loads more, never less. For the main session the folder is always the session's project root
+(`$.session.root()`), never the shell's current directory.
 
-The script is POSIX `sh` with no `jq`, so it runs on macOS and the Linux cloud VMs.
+The hooks module (`hooks/register.ts`) does the loading. It reads every file from this plugin's `instructions/` at
+use time, so an edited file reaches the next conversation without a reload.
+
+- `COMMON-CLAUDE.md` loads natively on Craig's Mac: `~/.claude/CLAUDE.md` is a tracked symlink to it. Elsewhere (the
+  Claude app, Cowork, cloud sessions) the module adds it to the conversation's instruction files at `prompt.context`,
+  unless `~/.claude/CLAUDE.md` already is a craig-core common file (a link to any `*/craig-core/instructions/COMMON-CLAUDE.md`,
+  or the same text).
+- `prompt.context` adds `GIT.md` and `CODE.md` as instruction files when the session's folder qualifies. They are
+  shown with CLAUDE.md's weight, shared with every sub-agent, restored after compaction and `/clear`, and not repeated
+  on resume.
+- `classic.SessionStart` (startup, clear, compact; not resume or fork) adds `MAIN-CLAUDE.md`, `ROUTING.md`,
+  `GIT-MAIN.md` and `CODE-MAIN.md` as detected, one line saying whether the cross-family routes are usable
+  (`ANTHROPIC_BASE_URL` is `http://127.0.0.1:8317` and `~/.claude/agents/` holds `gpt-*` or `deepseek-*` agents), the
+  effort fallback line on entrypoints other than `cli` and `sdk-cli`, then the project's own `.claude/MAIN-CLAUDE.md`
+  as a separate text.
+- `classic.SubagentStart` detects the sub-agent's own folder and adds `SUBAGENT-CLAUDE.md`, `CODE-SUBAGENT.md` as
+  detected, the shared files (`GIT.md`, `CODE.md`) that the sub-agent's folder needs and that the last completed
+  `prompt.context` answer did not hold, the same session lines, the absolute path of `ROUTING.md`, and the project's
+  own `.claude/SUBAGENT-CLAUDE.md` (from the sub-agent's folder, else the session root) as a separate text. While no
+  `prompt.context` answer has completed (after a reload, or when it failed) nothing is assumed delivered: the
+  sub-agent gets every shared file its folder needs, and `COMMON-CLAUDE.md` unless `~/.claude/CLAUDE.md` is native.
+  No process starts.
+- `turn.start` (main loop) asks for `prompt.context` again once when no answer has completed since the module loaded
+  or the last answer failed, and whenever the session root's project type no longer matches the last answer (a
+  `git init`, a new `package.json`), so `GIT.md` or `CODE.md` arrive from the next request. A request counts as
+  pending until an answer completes or fails, so it is not repeated while it waits; a sub-agent start in the session
+  root and a session start, clear or compaction ask the same way when their fresh detection finds a change.
+- `tool.call` (matcher `Agent`) checks the route calling convention; see Route effort enforcement below.
+- A project's own file is read only when it is a regular file of at most 16,384 bytes (`PROJECT_FILE_LIMIT`) that
+  lands inside the project's `.claude` folder, itself inside the project; a link to the plugin's own file is skipped.
+  Otherwise one line names it and says why; only a file that is merely too large is offered for reading. Both loaders
+  keep this policy.
+- Each HTML comment `<!-- craig-core: <file> -->` marks where an injected file starts. A project's own file starts
+  with `<!-- project instructions: <path> -->` and a line saying these are the project's instructions, not Craig's;
+  paths in injected text are shown with `-->` and line breaks escaped. The debug log has one line per event, naming
+  the folder the plugin runs from.
+- Every hook has a failure handler. It keeps what other plugins answered and adds a short notice that names the
+  absolute paths of the files to read; a failed SessionStart keeps the shell fallback's text when there is one, and a
+  failed `turn.start` asks for `prompt.context` again. A failed route check lets the Agent call go on and says so in
+  the transcript: a broken checker must not block all delegation.
+
+### Without mods
+
+Hooks modules load only while mods are on in the process (see `../MODS-ACTIVATION.md`). Where the plugin's command
+hooks run without its module, `hooks/inject-instructions.sh` runs at SessionStart: one command that injects a notice
+that mods are off (naming the folder of the files not loaded, and telling the orchestrator which files each sub-agent's
+brief must name: `SUBAGENT-CLAUDE.md`, `COMMON-CLAUDE.md` where it is not native, and the git and code files by the
+sub-agent's own folder), the two session lines, `MAIN-CLAUDE.md`, `COMMON-CLAUDE.md` where it is not native, and the
+project's `.claude/MAIN-CLAUDE.md` under the same read policy and marker as the module's. Claude Code caps a hook's
+`additionalContext` at 10,000 characters, so a part that would pass the cap is replaced by one line naming its path,
+and when even those lines do not fit a short last-resort text names the folder. The real files fit with about ten
+characters to spare in the tightest case (no proxy, no agents, no native CLAUDE.md). Sub-agents get nothing from
+craig-core in such a session, and no Agent call's route or effort is checked: that check is in the module, and no
+command hook stands in for it. Where the plugin is off (`--bare`, safe mode, an untrusted workspace) neither runs. When
+the module is loaded it drops this command's output (the text that starts with `FALLBACK_MARKER`) and keeps every
+other plugin's SessionStart text. The script is POSIX `sh` with no `jq`, so it runs on macOS and the Linux cloud VMs.
+
+### Context budget
+
+`instructions/budget.json` gives each role a budget in characters for its base (`COMMON-CLAUDE.md` plus
+`MAIN-CLAUDE.md` and `ROUTING.md`, or plus `SUBAGENT-CLAUDE.md`) and for what each project type adds; `tests/budget.ts`
+checks every component against it and prints the whole table, worst case included. The budget is deliberate: to add a
+rule, cut one, or raise the number in the same commit and say why in the commit message.
 
 ## Route effort enforcement
 
 Each route agent (`craig-core:opus|sonnet|haiku|fable` here; `gpt-sol`, `gpt-astra`, `gpt-luna`, `gpt-terra`, `deepseek-flash`,
 `deepseek-v4-pro` in `~/.claude/agents/`) pins its model and no effort, so the caller picks the effort from the
-CLAUDE.md routing table. An Agent call without `effort` would silently inherit the parent session's effort.
-`hooks/require-route-effort.sh` (PreToolUse, matcher `Agent`) denies missing `effort` only when
+ROUTING.md routing table. An Agent call without `effort` would silently inherit the parent session's effort.
+The module's `tool.call` hook (matcher `Agent`, in `hooks/register.ts`; the rule is `routeCallProblem` and the list
+`ROUTE_AGENTS` in `hooks/loadout.ts`) denies a route agent called without `effort` (absent, null or empty) only when
 `CLAUDE_CODE_ENTRYPOINT` is `cli` or `sdk-cli`, or unset/empty. Other entrypoints fail open. The Claude app
-(`remote_cowork`, chat and Cowork) is verified: its Agent tool has no effort parameter, and the hook allows the call.
-Desktop Code and other cloud surfaces are unverified. Without the parameter, route agents inherit the session effort;
-the role injection explains that fallback on non-CLI entrypoints.
-The hook denies passing `model` on every surface and allows every other Agent call. Add newly verified
-entrypoints to its `EFFORT_ENTRYPOINTS` list. It is POSIX `sh` plus `jq`; without `jq` it reports the problem on
-stderr and allows the call.
+(`remote_cowork`, chat and Cowork) was seen, with the PreToolUse command hook that this check replaced, to offer an
+Agent tool with no effort parameter; that is why its entrypoint fails open. The module's decision for `remote_cowork`
+is covered by `tests/route-effort.test.ts` only: the module has run live on the Mac CLI alone, not in the Claude app,
+Desktop Code or cloud sessions. Without the parameter, route agents inherit the session effort; the effort fallback
+line injected on non-CLI entrypoints explains it.
+The hook denies passing `model` on every surface and allows every other Agent call; the model receives the denial
+text as the call's error result. It runs in-process for the main loop's and every sub-agent's Agent calls. A
+Workflow's `agent()` step is no tool call, so it is not checked (neither was it by the PreToolUse command hook this
+replaced). Add newly verified entrypoints to `EFFORT_ENTRYPOINTS` in `hooks/loadout.ts`. Without mods the check is
+absent.
 
 ## Session-env cleanup
 
@@ -69,20 +140,24 @@ it prints nothing and exits 0.
 
 ## Editing
 
-Edit the files in `instructions/`, never `~/.claude/CLAUDE.md` directly (it is the symlink). Locally, Claude Code
-loads the installed copy of this plugin, so run `/reload-plugins` or restart after an edit; the native CLAUDE.md
-picks up changes at the next session start.
+Edit the files in `instructions/`, never `~/.claude/CLAUDE.md` directly (it is the symlink). Put a rule in the one file
+whose role and project type it applies to (the table above). The module reads the files at use time, so an edit
+reaches the next conversation; the native CLAUDE.md picks up changes at the next session start. A change to the
+module itself (`hooks/*.ts`) needs `/reload-plugins` or a restart.
 
 When a route changes, update the agent file here (or in `~/.claude/agents/` for a cross-family route), both tables in
-`COMMON-CLAUDE.md` (one row per route, and the pairings for the default proposers), the `ROUTES` list in
-`hooks/require-route-effort.sh` (and in its test), and `skills/routing-refresh/EVIDENCE.md`, which holds the facts
-behind the routes and the rows that `COMMON-CLAUDE.md` leaves out. `/routing-refresh` runs the update. When OpenAI revises its prompting guidance for Sol or Astra, update `skills/gpt-briefing/SKILL.md`, the only copy of that guidance.
+`ROUTING.md` (one row per route, and the pairings for the default proposers), the `ROUTE_AGENTS` list in
+`hooks/loadout.ts` (`tests/routes.test.sh` checks it against both), and `skills/routing-refresh/EVIDENCE.md`, which holds the facts
+behind the routes and the rows that `ROUTING.md` leaves out. `/routing-refresh` runs the update. When OpenAI revises its prompting guidance for Sol or Astra, update `skills/gpt-briefing/SKILL.md`, the only copy of that guidance.
 
 ## Tests
 
 ```bash
-bash my-plugins/craig-core/tests/inject-instructions.test.sh   # injector, under sh, dash, ksh and bash
-bash my-plugins/craig-core/tests/require-route-effort.test.sh  # Agent effort hook, same shells
+claude plugin test my-plugins/craig-core                       # the hooks module, route check included (tests/*.test.ts)
+bun my-plugins/craig-core/tests/budget.ts                      # instruction budgets; prints the table
+bash my-plugins/craig-core/tests/budget.test.sh                # the budget check rejects broken budget files
+bash my-plugins/craig-core/tests/inject-instructions.test.sh   # fallback, under sh, dash, ksh and bash
+bash my-plugins/craig-core/tests/routes.test.sh                # route list against agent files and ROUTING.md
 bash my-plugins/craig-core/tests/clean-session-env.test.sh     # SessionEnd cleanup, same shells, with and without jq
 bash tests/hooks-test.sh                                       # repo-level PreToolUse hooks
 ```
