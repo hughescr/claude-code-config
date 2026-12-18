@@ -2,7 +2,7 @@
 # Tests for claude-smart.sh project detection, using CLAUDE_SMART_DRY_RUN=1.
 # Builds fixture trees under a mktemp directory. The script runs with a fake HOME whose
 # .claude/my-plugins links to the real plugin directory, so the plugin directories resolve
-# there and assertions use their basenames, and the real ~/.claude/settings.private.json
+# there and assertions use their basenames, and the real ~/.config/claude/settings.private.json
 # never influences a result.
 # Detection looks at the current directory only; subdirectory markers must not count.
 
@@ -168,7 +168,8 @@ for marker in go.mod Package.swift CMakeLists.txt compile_commands.json deno.jso
 done
 
 # Private settings file: passed as --settings only when it exists in the (fake) home
-PRIV="$FAKEHOME/.claude/settings.private.json"
+mkdir -p "$FAKEHOME/.config/claude"
+PRIV="$FAKEHOME/.config/claude/settings.private.json"
 
 fixture priv-absent
 touchp Cargo.toml
@@ -178,11 +179,11 @@ expect_flags "12a. no settings.private.json -> no --settings" "~/.claude/my-plug
 fixture priv-present
 touchp Cargo.toml
 expect_flags "12b. settings.private.json exists -> --settings <path> after the plugin flags" \
-    "~/.claude/my-plugins/generic-dev --settings ~/.claude/settings.private.json"
+    "~/.claude/my-plugins/generic-dev --settings ~/.config/claude/settings.private.json"
 
 fixture priv-present-empty
 expect_flags "12c. settings.private.json exists, no plugins -> only --settings <path>" \
-    "--settings ~/.claude/settings.private.json"
+    "--settings ~/.config/claude/settings.private.json"
 
 fixture priv-caller-flag
 touchp Cargo.toml
@@ -191,7 +192,7 @@ expect_flags "12d. caller passes --settings FILE -> ours skipped" \
 expect_flags "12e. caller passes --settings=FILE -> ours skipped" \
     "~/.claude/my-plugins/generic-dev" --settings=/somewhere/else.json
 expect_flags "12f. caller passes unrelated flags -> ours kept" \
-    "~/.claude/my-plugins/generic-dev --settings ~/.claude/settings.private.json" --model opus
+    "~/.claude/my-plugins/generic-dev --settings ~/.config/claude/settings.private.json" --model opus
 
 rm -f "$PRIV"
 fixture priv-removed

@@ -2,7 +2,6 @@
 # Secrets must never reach this public repo
 /.env
 /creds.json
-/settings.private.json
 /config
 count_tokens.js
 leaderboard.json

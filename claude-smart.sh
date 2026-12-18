@@ -20,8 +20,8 @@
 # there (one plugin name per line, for example generic-dev) to load the plugins.
 # Duplicate plugin directories (for example a generic-dev mixin) are loaded once.
 #
-# When ~/.claude/settings.private.json exists, passes it as --settings (private auto mode
-# environment entries; the file is untracked). A --settings given on the command line wins:
+# When ~/.config/claude/settings.private.json exists, passes it as --settings (private auto mode
+# environment entries; the file lives outside this public repository). A --settings given on the command line wins:
 # the file is then not passed.
 #
 # CLAUDE_SMART_DRY_RUN=1 prints the plugin directories, one per line, then --settings and its
@@ -116,7 +116,7 @@ done
 
 # Private auto mode environment entries live in an untracked file; pass it when it exists.
 # A --settings the caller already gave wins: skip ours rather than send two.
-PRIVATE_SETTINGS=~/.claude/settings.private.json
+PRIVATE_SETTINGS=~/.config/claude/settings.private.json
 caller_settings=false
 for arg in "$@"; do
     [[ "$arg" == "--" ]] && break

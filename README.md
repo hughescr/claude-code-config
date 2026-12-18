@@ -87,9 +87,9 @@ no plugin sources live there anymore.)
    (local `./.claude/plugins/<name>` overrides `~/.claude/my-plugins/<name>`). When claude
    is started in a parent directory of the real project, a `.claude-mixins` file there (one
    plugin name per line, for example `generic-dev`) loads the plugins
-3. Passes `--settings ~/.claude/settings.private.json` when that file exists, unless the
+3. Passes `--settings ~/.config/claude/settings.private.json` when that file exists, unless the
    command line already carries its own `--settings`. Private auto mode `environment` entries
-   live in that untracked, gitignored file, whose `environment` list must begin with
+   live in that file, outside this public repository; its `environment` list must begin with
    `"$defaults"`. Sessions not started through the launcher lack those entries: both the
    extra trust details and the extra protections (the list of private repositories and the
    sensitive data locations)
