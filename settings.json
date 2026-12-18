@@ -118,6 +118,20 @@
   "sandbox": {
     "enabled": true,
     "autoAllowBashIfSandboxed": true,
+    "excludedCommands": [
+      "ssh *",
+      "scp *",
+      "gh *",
+      "op *",
+      "aws *",
+      "docker *",
+      "zellij *",
+      "launchctl *",
+      "codesign *",
+      "security *",
+      "bun mutate",
+      "bun mutate *"
+    ],
     "network": {
       "allowAllUnixSockets": true,
       "allowLocalBinding": true
