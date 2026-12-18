@@ -1,6 +1,50 @@
 # Routing evidence
 
-The facts behind the routes and pairing tables in `COMMON-CLAUDE.md`. Read this only when routes are being changed; normal sessions do not load it. When a route, model, effort, or price changes, update this file together with both CLAUDE.md tables, the agent files, and the `ROUTES` list in `hooks/require-route-effort.sh`.
+The facts behind the routes and pairing tables in `COMMON-CLAUDE.md`, and the rows that file leaves out. Normal sessions do not load it: read it when routes are being changed, or when a question needs an effort or a proposer that CLAUDE.md does not cover. When a route, model, effort, or price changes, update this file together with both CLAUDE.md tables, the agent files, and the `ROUTES` list in `hooks/require-route-effort.sh`.
+
+## Rows kept here, not in CLAUDE.md
+
+CLAUDE.md is loaded into every session and sub-agent, so it keeps one row per route (its default effort and the list of allowed efforts) and the pairing rows for the default proposers. The rows below complete both tables; they carry the same weight as CLAUDE.md's rows.
+
+### Uses of the other efforts
+
+| Route @ effort | Use |
+|---|---|
+| `craig-core:haiku` @ `low` | Latency-sensitive mechanical work and summaries on small prompts. Verify consequential output with a stronger route. |
+| `craig-core:haiku` @ `max` | A small task that needs a bit more than `xhigh`. |
+| `craig-core:opus` @ `xhigh` | Above `high` when Fable's cost and latency are not justified. Never `max`. |
+| `craig-core:fable` @ `high` | Escalation when Opus @ `high` or @ `xhigh` stalls. |
+| `craig-core:fable` @ `max` | Only where `craig-core:fable` @ `high` fell short on the hardest problems. Never `xhigh`. |
+| `craig-core:fable` @ `low`/`medium` | Slower, more tenacious alternative to `craig-core:opus` @ `medium`/`high`. |
+| `gpt-luna` @ `low`/`medium` | Cross-family cost peers of the Haiku routes; capability is below `craig-core:haiku` @ `xhigh`. Exact lookup holds on long inputs; reasoning across them is unmeasured. Never above `medium`. |
+| `gpt-terra` @ `low` | Cross-family peer of `craig-core:haiku` @ `low`; stronger, at about twice the cost. Verify consequential output with a stronger route. |
+| `gpt-terra` @ `medium`/`high` | Cross-family peers of `craig-core:haiku` @ `xhigh` (at `medium`) and @ `max` (at `high`) for the same small bounded work. At `high`, also the cheap challenger for Haiku work. |
+| `gpt-terra` @ `xhigh`/`max` | Visual, 3D, and geometry work; prefer `xhigh`. For other work use the Sol, Astra, or Claude rows. |
+| `gpt-sol` @ `medium` | Alternative to `craig-core:sonnet` @ `high` for normal leaf work. Also routine verification. |
+| `gpt-sol` @ `high`/`xhigh` | Prefer `high` over `xhigh`. |
+| `gpt-astra` @ `medium`/`high`/`xhigh`/`max` | Peers `craig-core:opus` @ `xhigh` (`medium`), `craig-core:fable` @ `high` (`high`/`xhigh`). Prefer `high`; `xhigh` for the hardest; `max` only if `xhigh` fell short. |
+| `deepseek-flash` @ `low`/`medium`/`high` | Third-family cost peers of Haiku, `craig-core:sonnet` @ `medium`, and @ `high`, respectively; capability at these efforts is unmeasured. Never above `high`. |
+| `deepseek-v4-pro` @ `low`/`medium`/`high` | Third-family peers of `craig-core:sonnet` @ `medium`, `craig-core:opus` @ `medium`, and `craig-core:opus` @ `high`; for a need the intelligence index does not measure (otherwise prefer `deepseek-flash`). Never above `high`. |
+
+GPT routes accept prompts up to about 828k tokens; the 272k limit in CLAUDE.md is about price and quota (see Long prompts cost more, below).
+
+### Pairing for other proposers
+
+| Proposer | Challenger | Escalate to | Claude-only challenger | Claude-only escalation |
+|---|---|---|---|---|
+| `craig-core:opus` @ `medium` | `gpt-astra` @ `medium` | `gpt-astra` @ `high` | `craig-core:opus` @ `high` | `craig-core:opus` @ `xhigh` |
+| `craig-core:sonnet` @ `medium` | `gpt-sol` @ `medium` | `gpt-sol` @ `high` | `craig-core:opus` @ `medium` | `craig-core:opus` @ `high` |
+| `craig-core:haiku` @ `low` | `gpt-luna` @ `medium` | `gpt-sol` @ `medium` | `craig-core:opus` @ `medium` | `craig-core:opus` @ `high` |
+
+Cross-family proposers other than `gpt-astra` and `gpt-sol` @ `high`/`xhigh` (those are in CLAUDE.md), where those routes are available:
+
+| Proposer | Challenger | Escalate to |
+|---|---|---|
+| `gpt-sol` @ `medium`, `gpt-terra` @ `xhigh`/`max` | `craig-core:opus` @ `medium` | `craig-core:opus` @ `high` |
+| `gpt-terra` @ `medium`/`high` | `craig-core:haiku` @ `max` | `craig-core:sonnet` @ `high` |
+| `gpt-luna`, `gpt-terra` @ `low`, `deepseek-*` @ `low` | `craig-core:haiku` @ `xhigh` | `craig-core:sonnet` @ `high` |
+| `deepseek-v4-pro` @ `high`, `deepseek-flash` @ `high` | `craig-core:opus` @ `high` | `gpt-astra` @ `high` |
+| `deepseek-*` @ `medium` | `craig-core:sonnet` @ `high` | `craig-core:opus` @ `medium` |
 
 ## Local gateway routes
 
@@ -72,7 +116,7 @@ Artificial Analysis Intelligence Index @ cost per index task, as of 2026-12-11 f
 - **GPT-6.3 Astra `persistent`** (a level the table has no column for, no route) scores 63 @ $18.53.
 - **The DeepSeek rows are v4-era scores,** not rescored on v5.0.1 as of 2026-11-09, so they are not comparable with the rows above.
 - **DeepSeek Flash is measured only at `max`,** which the route never runs (the DeepSeek leg sends `low` or `high`), so its capability at the route's efforts is unmeasured.
-- **Haiku prices by per-request prompt length:** up to 100k tokens $0.10/$0.50 per 1M input/output; above 100k every category rises 5x. That drives the CLAUDE.md rule sending prompts expected to stay under 100k to `craig-core:haiku`.
+- **Haiku prices by per-request prompt length:** up to 100k tokens $0.10/$0.50 per 1M input/output; above 100k every category rises 5x. That drives the CLAUDE.md rule sending prompts expected to stay under 100k to `craig-core:haiku`. The starting context alone is about 50,000 tokens, and 122 of 235 Haiku sub-agents (2026-11-01 to 2026-12-17) passed 100,000 input tokens in at least one request, so CLAUDE.md says to count the starting context and the expected tool output; no failure was tied to this, so the route is unchanged.
 - **Haiku's long-context recall is unmeasured**, so prompts above 100k stay on `craig-core:sonnet` @ `medium` until it is measured.
 - **No `craig-core:sonnet` @ `xhigh` or @ `max`:** `craig-core:opus` @ `high` (52 @ $3.46) dominates Sonnet xhigh (50 @ $4.09); Sonnet max (55 @ $10.02) is dominated by `craig-core:opus` @ `xhigh` (57 @ $6.05).
 - **No `craig-core:opus` @ `max`:** `craig-core:fable` @ `high` (62 @ $9.08) beats Opus max (59 @ $10.04) at lower cost.
@@ -152,7 +196,7 @@ Craig's decision (2026-12-11): OpenAI tripled GPT-6.3 Astra usage on his ChatGPT
 
 ## Cross-family verification
 
-The pairing tables with their Claude-only columns, the tiebreak, and the security override live in CLAUDE.md. In addition, when cross-family routes are available:
+The pairing rule, the pairing rows for the default proposers with their Claude-only columns, the tiebreak, and the security override live in CLAUDE.md; the rows for other proposers are under Rows kept here, above. In addition, when cross-family routes are available:
 
 - `craig-core:sonnet` @ `high` is also an acceptable routine challenger for `gpt-sol` @ `medium`.
 - `deepseek-flash` is a fit challenger when metered-cheap is the right price for a second opinion.

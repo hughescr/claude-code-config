@@ -47,12 +47,12 @@ Keep probes tiny; they spend subscription quota.
 
 Show Craig the planned diffs for:
 
-- `instructions/COMMON-CLAUDE.md`: the routing table and both pairing tables.
+- `instructions/COMMON-CLAUDE.md`: the routing table (one row per route: its default effort, its other allowed efforts, and the default use) and the pairing table for the default proposers. Keep that file short; it loads into every session and sub-agent.
 - `~/.codex/AGENTS.md`: OpenAI routing/pairing tables and the single catalog-slug mapping line (no Claude or DeepSeek models). `~/.codex` is not under git: back up before editing and show its diff in the proposal.
 - The route agent file(s): `~/.claude/agents/` for `gpt-*` and `deepseek-*`, `agents/` here for Claude routes. The description lists the allowed efforts.
 - The `ROUTES` list in `hooks/require-route-effort.sh` and in `tests/require-route-effort.test.sh`, when a route is added or removed.
 - `README.md`, if it lists routes.
-- `skills/routing-refresh/EVIDENCE.md`.
+- `skills/routing-refresh/EVIDENCE.md`, including its "Rows kept here, not in CLAUDE.md" section (the uses of the other efforts and the pairing rows for the other proposers).
 
 Flag every point where the evidence contradicts Craig's request. Do not edit anything until he approves.
 
