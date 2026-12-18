@@ -20,8 +20,12 @@
 # there (one plugin name per line, for example generic-dev) to load the plugins.
 # Duplicate plugin directories (for example a generic-dev mixin) are loaded once.
 #
-# CLAUDE_SMART_DRY_RUN=1 prints the plugin directories, one per line, and exits without
-# running claude (the binary need not exist).
+# When ~/.claude/settings.private.json exists, passes it as --settings (private auto mode
+# environment entries; the file is untracked). A --settings given on the command line wins:
+# the file is then not passed.
+#
+# CLAUDE_SMART_DRY_RUN=1 prints the plugin directories, one per line, then --settings and its
+# path when passed, and exits without running claude (the binary need not exist).
 #
 # Launches the natively installed claude binary.
 
@@ -110,7 +114,22 @@ for dir in "${PLUGIN_DIRS[@]}"; do
     [[ -d "$dir" ]] && CLAUDE_FLAGS+=(--plugin-dir "$dir")
 done
 
-# Dry run for tests: print the plugin directories that would be loaded and stop
+# Private auto mode environment entries live in an untracked file; pass it when it exists.
+# A --settings the caller already gave wins: skip ours rather than send two.
+PRIVATE_SETTINGS=~/.claude/settings.private.json
+caller_settings=false
+for arg in "$@"; do
+    [[ "$arg" == "--" ]] && break
+    if [[ "$arg" == "--settings" || "$arg" == --settings=* ]]; then
+        caller_settings=true
+    fi
+done
+if [[ -f "$PRIVATE_SETTINGS" && "$caller_settings" == "false" ]]; then
+    CLAUDE_FLAGS+=(--settings "$PRIVATE_SETTINGS")
+fi
+
+# Dry run for tests: print the flag values (plugin directories, then --settings and its
+# path when passed) one per line, without the --plugin-dir markers, and stop
 if [[ "${CLAUDE_SMART_DRY_RUN:-}" == "1" ]]; then
     (( ${#CLAUDE_FLAGS} )) && printf '%s\n' "${(@)CLAUDE_FLAGS:#--plugin-dir}"
     exit 0

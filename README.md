@@ -6,7 +6,7 @@ Personal Claude Code configuration with plugin-based architecture, custom hooks,
 
 - **Plugin System**: Modular plugins containing agents, skills, hooks, and commands
 - **Portable core**: the `craig-core` plugin carries the global instructions, the Claude route agents, and the core skills, so they reach the Claude app (chat and Cowork) and cloud sessions as well as the local CLI
-- **Orchestrator Mode**: the instructions configure Claude as a delegating orchestrator that spawns sub-agents for all implementation work — launched **async** (in the background, so you stay interactive while they work), with a **Workflow engine** for large, opted-in, programmatically-enforced fan-out
+- **Orchestrator Mode**: the instructions configure Claude as a delegating orchestrator that spawns sub-agents for implementation work, and makes an edit itself only when that costs less context than briefing an agent, with a **Workflow engine** for large, opted-in, programmatically-enforced fan-out
 - **Environment-adaptive routing**: cross-family (GPT, DeepSeek) agent routes are used only where the local utraque proxy serves them; everywhere else the routing falls back to Claude-only pairings
 - **Custom Hooks**: PreToolUse and SessionStart hooks for workflow automation
 - **Marketplace Integration**: This repo doubles as a plugin marketplace; plugins are *available* everywhere, *enabled* per project (craig-core and bluesky globally)
@@ -81,15 +81,21 @@ no plugin sources live there anymore.)
    `compile_commands.json`, `pyproject.toml`, `deno.json`, `bunfig.toml`; not `Makefile`),
    `javascript` for `./package.json`, `typescript` for `./tsconfig.json` or a typescript
    dependency in `./package.json`, and `hugo` for Hugo configs. Duplicate directories
-   load once. `CLAUDE_SMART_DRY_RUN=1` prints the plugin directories and exits (tested by
-   `claude-smart.test.sh`)
+   load once. `CLAUDE_SMART_DRY_RUN=1` prints the plugin directories (and `--settings` with
+   its path when passed) and exits (tested by `claude-smart.test.sh`)
 2. Applies mixins from `CLAUDE_MIXINS` env var or a `.claude-mixins` file
    (local `./.claude/plugins/<name>` overrides `~/.claude/my-plugins/<name>`). When claude
    is started in a parent directory of the real project, a `.claude-mixins` file there (one
    plugin name per line, for example `generic-dev`) loads the plugins
-3. Runs `claude update` best-effort (60s timeout; offline or failed update never
+3. Passes `--settings ~/.claude/settings.private.json` when that file exists, unless the
+   command line already carries its own `--settings`. Private auto mode `environment` entries
+   live in that untracked, gitignored file, whose `environment` list must begin with
+   `"$defaults"`. Sessions not started through the launcher lack those entries: both the
+   extra trust details and the extra protections (the list of private repositories and the
+   sensitive data locations)
+4. Runs `claude update` best-effort (60s timeout; offline or failed update never
    blocks launch)
-4. `exec`s the native binary with the assembled flags
+5. `exec`s the native binary with the assembled flags
 
 ## Contents
 
@@ -97,7 +103,7 @@ no plugin sources live there anymore.)
 - `settings.json` - Permissions, hooks, model preferences, marketplace registration, enabled plugins
 - `my-plugins/` - Plugin sources (agents, skills, hooks, commands) served via the marketplace
 - `agents/` - The cross-family route agents (`gpt-*`, `deepseek-*`); local only, they need the utraque proxy
-- `claude-smart.sh` - Thin launcher shim (project detection, mixins, update-on-launch, utraque proxy env)
-- `hooks/` - Global hook scripts (plugin-skill approval, mods flag reconcile, utraque health, old-file cleanup)
+- `claude-smart.sh` - Thin launcher shim (project detection, mixins, private settings file, update-on-launch, utraque proxy env)
+- `hooks/` - Global hook scripts (plugin-skill approval, mods flag reconcile, utraque health)
 - `tests/` - Hook test runner (`tests/hooks-test.sh`); craig-core's hook tests are in `my-plugins/craig-core/tests/`
 - `UTRAQUE-SETTINGS-DELTA.md` - How the utraque proxy is wired in at launch

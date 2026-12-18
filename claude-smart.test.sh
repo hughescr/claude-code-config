@@ -1,7 +1,9 @@
 #!/usr/bin/env zsh
 # Tests for claude-smart.sh project detection, using CLAUDE_SMART_DRY_RUN=1.
-# Builds fixture trees under a mktemp directory; HOME is left as is, so the plugin
-# directories resolve to ~/.claude/my-plugins and assertions use their basenames.
+# Builds fixture trees under a mktemp directory. The script runs with a fake HOME whose
+# .claude/my-plugins links to the real plugin directory, so the plugin directories resolve
+# there and assertions use their basenames, and the real ~/.claude/settings.private.json
+# never influences a result.
 # Detection looks at the current directory only; subdirectory markers must not count.
 
 set -uo pipefail
@@ -9,6 +11,11 @@ set -uo pipefail
 SCRIPT="${0:A:h}/claude-smart.sh"
 ROOT="$(mktemp -d "${TMPDIR:-/tmp}/claude-smart-test.XXXXXX")"
 trap 'rm -rf "$ROOT"' EXIT
+
+# Fake home: no settings.private.json unless a test creates one
+FAKEHOME="$ROOT/home"
+mkdir -p "$FAKEHOME/.claude"
+ln -s "$HOME/.claude/my-plugins" "$FAKEHOME/.claude/my-plugins"
 
 pass=0
 fail=0
@@ -32,7 +39,7 @@ touchp() {
 expect() {
     local label="$1" expected="$2" out got line
     local -a names
-    out="$(cd "$FX" && CLAUDE_SMART_DRY_RUN=1 zsh "$SCRIPT" 2>&1)"
+    out="$(cd "$FX" && HOME="$FAKEHOME" CLAUDE_SMART_DRY_RUN=1 zsh "$SCRIPT" 2>&1)"
     names=()
     for line in "${(@f)out}"; do
         [[ -n "$line" ]] && names+=("${line:t}")
@@ -44,6 +51,23 @@ expect() {
     else
         print "FAIL - $label: expected [$expected] got [$got]"
         print -r -- "       raw output: $out"
+        fail=$((fail + 1))
+    fi
+}
+
+# expect_flags LABEL EXPECTED [ARGS...]: run in FX with ARGS, compare the whole dry-run
+# output (one line per word, joined by spaces) with the fake home shown as ~
+expect_flags() {
+    local label="$1" expected="$2" out got
+    shift 2
+    out="$(cd "$FX" && HOME="$FAKEHOME" CLAUDE_SMART_DRY_RUN=1 zsh "$SCRIPT" "$@" 2>&1)"
+    got="${(j: :)${(@f)out}}"
+    got="${got//$FAKEHOME/~}"
+    if [[ "$got" == "$expected" ]]; then
+        print "ok   - $label"
+        pass=$((pass + 1))
+    else
+        print "FAIL - $label: expected [$expected] got [$got]"
         fail=$((fail + 1))
     fi
 }
@@ -142,6 +166,37 @@ for marker in go.mod Package.swift CMakeLists.txt compile_commands.json deno.jso
     touchp "$marker"
     expect "11b. $marker -> generic-dev" "generic-dev"
 done
+
+# Private settings file: passed as --settings only when it exists in the (fake) home
+PRIV="$FAKEHOME/.claude/settings.private.json"
+
+fixture priv-absent
+touchp Cargo.toml
+expect_flags "12a. no settings.private.json -> no --settings" "~/.claude/my-plugins/generic-dev"
+
+: > "$PRIV"
+fixture priv-present
+touchp Cargo.toml
+expect_flags "12b. settings.private.json exists -> --settings <path> after the plugin flags" \
+    "~/.claude/my-plugins/generic-dev --settings ~/.claude/settings.private.json"
+
+fixture priv-present-empty
+expect_flags "12c. settings.private.json exists, no plugins -> only --settings <path>" \
+    "--settings ~/.claude/settings.private.json"
+
+fixture priv-caller-flag
+touchp Cargo.toml
+expect_flags "12d. caller passes --settings FILE -> ours skipped" \
+    "~/.claude/my-plugins/generic-dev" --settings /somewhere/else.json
+expect_flags "12e. caller passes --settings=FILE -> ours skipped" \
+    "~/.claude/my-plugins/generic-dev" --settings=/somewhere/else.json
+expect_flags "12f. caller passes unrelated flags -> ours kept" \
+    "~/.claude/my-plugins/generic-dev --settings ~/.claude/settings.private.json" --model opus
+
+rm -f "$PRIV"
+fixture priv-removed
+touchp Cargo.toml
+expect_flags "12g. file removed again -> no --settings" "~/.claude/my-plugins/generic-dev"
 
 print
 print "passed: $pass  failed: $fail"
