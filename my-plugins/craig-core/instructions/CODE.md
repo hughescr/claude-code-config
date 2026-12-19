@@ -1,3 +1,9 @@
+## Language Choice
+
+Python is a last resort, and its instincts (scalar loops, unbatched hot paths) must not leak into any language. Design data flow batch-first — a per-item call in a hot path is a defect. Prefer ecosystems whose norms pull toward quality: Rust for performance-critical or parallel work; TypeScript on bun or Go for services and tooling. If Python is unavoidable, write it like a systems language and surface it as debt to retire.
+
+Use current versions of tools and dependencies and do not pin them (TypeScript is the exception). Do not commit design or planning documents; put them in the issue.
+
 ## Code search
 
 Text search (`grep`, the Grep tool) is right for names and strings. Use `ast-grep` (`ast-grep run -p '<pattern>' -l <lang> <path>`) when the question is about code shape: it matches syntax nodes, ignores comments and strings, and prints the whole matching node. Reach for it instead of:

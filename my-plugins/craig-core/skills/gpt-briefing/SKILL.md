@@ -27,7 +27,7 @@ These rules apply to every prompt that reaches GPT-6.2 Sol or GPT-6.3 Astra, wha
 
 Do not add a bare "be concise"; the standing block's hand-back contract sets the report's length and names the facts it must contain. Do not rely on mid-run messages to fill gaps: put everything in the brief.
 
-Effort: stay within the route's rows in the CLAUDE.md routing table. OpenAI reports that higher reasoning effort helps these models carry a long task through its final checks, so within the allowed rows prefer the higher effort for long or multi-step work.
+Effort: stay within the route's rows in the ROUTING.md routing table. OpenAI reports that higher reasoning effort helps these models carry a long task through its final checks, so within the allowed rows prefer the higher effort for long or multi-step work.
 
 ## Standing block
 

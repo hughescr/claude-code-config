@@ -1,0 +1,220 @@
+import type { EngineInterface, InstructionFile, Register } from 'claude-code'
+import {
+  COMMON_FILE,
+  type ProjectKind,
+  RECOVERY,
+  ROUTING_FILE,
+  composeStart,
+  contextFiles,
+  everyType,
+  isFallback,
+  routeCallProblem,
+  routingPathLine,
+  startFiles,
+} from './loadout'
+import {
+  type DetectCache,
+  debug,
+  describeKind,
+  detect,
+  hasNativeCommon,
+  instructionsDir,
+  projectPart,
+  readInstructions,
+  sameKind,
+  sectionOf,
+  sessionLines,
+  userHasNativeCommon,
+  warnQuietly,
+} from './load'
+
+/**
+ * craig-core's instruction loading. The native `~/.claude/CLAUDE.md` (COMMON-CLAUDE.md) gives both roles the rules
+ * that apply everywhere; this module adds the rest by role and project type, always detecting the session's project
+ * root (`$.session.root()`) for the main session:
+ *
+ * - `prompt.context`: `GIT.md` / `CODE.md` as instruction files when the session root is in a git repository or a
+ *   code project (shared with every sub-agent), and `COMMON-CLAUDE.md` where it is not loaded natively.
+ * - `classic.SessionStart` (startup, clear, compact): MAIN, ROUTING, GIT-MAIN / CODE-MAIN and the session lines,
+ *   then the project's own `.claude/MAIN-CLAUDE.md` as a text of its own. Also drops the shell fallback's text,
+ *   which is there for sessions without mods.
+ * - `classic.SubagentStart`: SUBAGENT, CODE-SUBAGENT and the shared files for the sub-agent's own directory that the
+ *   conversation's instruction files are not known to hold, the session lines, ROUTING.md's path, and the project's
+ *   own `.claude/SUBAGENT-CLAUDE.md` as a text of its own.
+ * - `turn.start` (main loop): asks for `prompt.context` again once when what it delivered is unknown (a reload, a
+ *   failed answer), and whenever the session root's project type changed (a `git init`, a new package.json). The
+ *   start events detect afresh rather than trust the turn's cached answer.
+ * - `tool.call` (Agent): denies a route agent called with `model`, or without `effort` on the CLI (cli/sdk-cli).
+ *
+ * A hook that fails is skipped by the engine. Each `.catch` handler keeps what the hooks beneath it answered and adds
+ * a short notice that names the files to read, so a failure never leaves a conversation without the instructions
+ * and without saying so. A failed SessionStart keeps the shell fallback's text when there is one.
+ */
+
+/** What this load of the module knows; a reload starts again from nothing. */
+type State = {
+  /** The project type whose shared files the last completed `prompt.context` answer holds; undefined: unknown. */
+  delivered: ProjectKind | undefined
+  /**
+   * A request for a new `prompt.context` answer that is still pending: for that project type, or for an unknown
+   * state. Undefined when none is: a completed answer and a failed one both clear it, so a failure is asked again.
+   */
+  requested: ProjectKind | 'unknown' | undefined
+  /** Detection answers for the current main-loop turn. */
+  cache: DetectCache
+}
+
+/**
+ * Asks for a new `prompt.context` answer, unless one is already pending for the same thing. Marks the request as
+ * pending only once the engine took it.
+ */
+function askAgain($: EngineInterface, state: State, wanted: ProjectKind | 'unknown', why: string): void {
+  const asked = state.requested
+  if (asked !== undefined && (wanted === 'unknown' || (asked !== 'unknown' && sameKind(asked, wanted)))) return
+  $.ui.invalidate('prompt.context')
+  state.requested = wanted
+  debug($, `${why}; prompt.context asked again`)
+}
+
+/** Asks again when `kind`, freshly detected for the session root, is not what the last answer delivered. */
+function askIfChanged($: EngineInterface, state: State, kind: ProjectKind, where: string): void {
+  if (state.delivered === undefined) askAgain($, state, 'unknown', `${where}: what prompt.context delivered is unknown`)
+  else if (!sameKind(kind, state.delivered)) askAgain($, state, kind, `${where}: the session root is now ${describeKind(kind)}`)
+}
+
+export const register: Register = on => {
+  const state: State = { delivered: undefined, requested: undefined, cache: new Map() }
+
+  on('prompt.context', async ($, e, next) => {
+    const below = await next(e)
+    const dir = await $.session.root()
+    const kind = await detect($, dir, state.cache)
+    const names = contextFiles(kind)
+    const [common, ...added] = await readInstructions($, [COMMON_FILE, ...names])
+    if (common === undefined) throw new Error('the common file was not read')
+    const files = below.instructionFiles ?? e.instructionFiles
+    const extra = added.map(f => ({ path: f.path, kind: 'user' as const, content: f.text }))
+    let answer: typeof below
+    if (files === undefined) {
+      // A hook above rewrote the CLAUDE.md text, so no file can be added: send the text as a block instead.
+      const text = [common, ...added].map(sectionOf).join('\n\n')
+      debug($, `prompt.context: ${dir} ${describeKind(kind)}; instruction files unknown, sent as a block`)
+      answer = { ...below, blocks: [...below.blocks, { name: 'craigCoreInstructions', text }] }
+    } else {
+      const native = await hasNativeCommon($, files, common)
+      const commonFile: InstructionFile[] = native ? [] : [{ path: common.path, kind: 'user', content: common.text }]
+      debug($, `prompt.context: ${dir} ${describeKind(kind)} common=${native ? 'native' : 'added'} files=${names.join(',')}`)
+      answer = { ...below, instructionFiles: [...files, ...commonFile, ...extra] }
+    }
+    // Only a completed answer counts as delivered.
+    state.delivered = kind
+    state.requested = undefined
+    return answer
+  }).catch(async ($, e, next) => {
+    // Nothing is delivered, and the request that led here (if any) has failed: the next turn asks again.
+    state.delivered = undefined
+    state.requested = undefined
+    const below = await next(e)
+    warnQuietly($, 'could not add the shared instructions; the model was told which files to read')
+    return { ...below, blocks: [...below.blocks, { name: 'craigCoreRecovery', text: RECOVERY.context(instructionsDir($)) }] }
+  })
+
+  on('classic.SessionStart', async ($, e, next) => {
+    const below = await next(e)
+    const kept = (below.additionalContext ?? []).filter(text => !isFallback(text))
+    if (e.source === 'resume' || e.source === 'fork') {
+      // The conversation already holds the text; the instruction files are restored by the engine.
+      debug($, `SessionStart ${e.source}: nothing injected`)
+      return { ...below, additionalContext: kept }
+    }
+    const root = await $.session.root()
+    // Fresh: a marker may have appeared since the turn started. The answer is kept for the context rebuild.
+    const kind = await detect($, root, state.cache, true)
+    if (state.delivered !== undefined && !sameKind(kind, state.delivered)) {
+      askAgain($, state, kind, `SessionStart ${e.source}: the session root is now ${describeKind(kind)}`)
+    }
+    const names = startFiles('main', kind, kind)
+    const [files, lines, project] = await Promise.all([
+      readInstructions($, names),
+      sessionLines($),
+      projectPart($, 'main', [root]),
+    ])
+    debug($, `SessionStart ${e.source}: ${root} ${describeKind(kind)} files=${names.join(',')}`)
+    const mine = [composeStart(files.map(sectionOf), lines), ...(project === undefined ? [] : [project])]
+    return { ...below, additionalContext: [...mine, ...kept] }
+  }).catch(async ($, e, next) => {
+    const below = await next(e)
+    const contexts = below.additionalContext ?? []
+    if (e.source === 'resume' || e.source === 'fork' || contexts.some(isFallback)) return below
+    warnQuietly($, 'could not load the main-session instructions; the model was told which files to read')
+    return { ...below, additionalContext: [...contexts, RECOVERY.main(instructionsDir($))] }
+  })
+
+  on('classic.SubagentStart', async ($, e, next) => {
+    const below = await next(e)
+    const root = await $.session.root()
+    // Fresh: a marker may have appeared since the turn started.
+    const here = await detect($, e.cwd, state.cache, true)
+    if (e.cwd === root) askIfChanged($, state, here, `SubagentStart ${e.agent_id}`)
+    // Only what a completed prompt.context answer holds is left out; while that is unknown, nothing is.
+    const session = state.delivered ?? everyType(false)
+    const role = startFiles('subagent', here, session)
+    const [roleFiles, lines, project, commonFiles] = await Promise.all([
+      readInstructions($, role),
+      sessionLines($),
+      projectPart($, 'subagent', [e.cwd, root]),
+      state.delivered === undefined ? readInstructions($, [COMMON_FILE]) : Promise.resolve([]),
+    ])
+    const [common] = commonFiles
+    const needsCommon = common !== undefined && !(await userHasNativeCommon($, common))
+    const files = needsCommon ? [common, ...roleFiles] : roleFiles
+    const names = files.map(f => f.name)
+    const routing = routingPathLine(`${instructionsDir($)}/${ROUTING_FILE}`)
+    const delivered = state.delivered === undefined ? 'unknown' : describeKind(state.delivered)
+    debug($, `SubagentStart ${e.agent_type} ${e.agent_id}: ${e.cwd} ${describeKind(here)} shared=${delivered} files=${names.join(',')}`)
+    const mine = [composeStart(files.map(sectionOf), [...lines, routing]), ...(project === undefined ? [] : [project])]
+    return { ...below, additionalContext: [...(below.additionalContext ?? []), ...mine] }
+  }).catch(async ($, e, next) => {
+    const below = await next(e)
+    warnQuietly($, `could not load the sub-agent instructions for ${e.agent_type}; it was told which files to read`)
+    return { ...below, additionalContext: [...(below.additionalContext ?? []), RECOVERY.subagent(instructionsDir($))] }
+  })
+
+  // The route calling convention, checked on every Agent tool call (the main loop's and every sub-agent's). A
+  // Workflow's agent() is no tool call and is not checked here, as it was not by the shell hook this replaces.
+  on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
+    // A refused read fails the check (the call goes on), rather than guess the surface.
+    const entrypoint = await $.env.get('CLAUDE_CODE_ENTRYPOINT')
+    const problem = routeCallProblem(e, entrypoint)
+    if (problem === undefined) return next(e)
+    debug($, `tool.call Agent ${String(e.subagent_type)}: denied`)
+    return { deny: problem }
+  }).catch(($, e, next) => {
+    // A broken check must not block all delegation: the call goes on, and the failure is told.
+    warnQuietly($, 'the route-and-effort check failed, so this Agent call was not checked')
+    return next(e)
+  })
+
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId !== undefined) return next(e)
+    state.cache.clear()
+    if (state.delivered === undefined) {
+      askAgain($, state, 'unknown', 'turn.start: what prompt.context delivered is unknown')
+      return next(e)
+    }
+    const kind = await detect($, await $.session.root(), state.cache)
+    askIfChanged($, state, kind, 'turn.start')
+    return next(e)
+  }).catch(async ($, e, next) => {
+    warnQuietly($, 'could not check whether the project type changed; the shared instructions are asked for again')
+    state.delivered = undefined
+    try {
+      $.ui.invalidate('prompt.context')
+      state.requested = 'unknown'
+    } catch {
+      // Not taken: no request is pending, so the next turn asks again.
+      state.requested = undefined
+    }
+    return next(e)
+  })
+}

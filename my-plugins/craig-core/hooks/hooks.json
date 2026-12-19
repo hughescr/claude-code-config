@@ -1,55 +1,13 @@
 {
-  "description": "Craig's hooks. Inject Craig's instructions: CLAUDE.md (unless already loaded natively) plus MAIN-CLAUDE.md at session start, CLAUDE.md plus SUBAGENT-CLAUDE.md at sub-agent start, one command per part to stay under the 10,000-character context cap. Before every Agent call, deny a route agent called with model, or without effort on the CLI (cli/sdk-cli). At session end, remove this session's session-env directory if it is empty, then sweep the empty session-env directories of sessions that are no longer running: strict-UUID names with no sessions/*.json record, not modified in the last 60 minutes. A directory that holds a file survives. The sweep is skipped when jq is absent, the sessions directory is missing, it holds no *.json records, or none of them yields a sessionId.",
+  "description": "Craig's hooks. The hooks module (register.ts) loads Craig's instructions by role and project type: GIT.md / CODE.md as instruction files, and at session start MAIN-CLAUDE.md, ROUTING.md and the git and code parts; at sub-agent start SUBAGENT-CLAUDE.md and the parts for the sub-agent's own directory. It drops the output of the SessionStart command below, a fallback for sessions without mods that injects MAIN-CLAUDE.md and a notice naming what is not loaded. Before every Agent call the module denies a route agent called with model, or without effort on the CLI (cli/sdk-cli); without mods that check is absent. At session end, remove this session's session-env directory if it is empty, then sweep the empty session-env directories of sessions that are no longer running: strict-UUID names with no sessions/*.json record, not modified in the last 60 minutes. A directory that holds a file survives. The sweep is skipped when jq is absent, the sessions directory is missing, it holds no *.json records, or none of them yields a sessionId.",
+  "modules": ["./register.ts"],
   "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/require-route-effort.sh\"",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/inject-instructions.sh\" SessionStart common",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/inject-instructions.sh\" SessionStart role",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/inject-instructions.sh\" SessionStart project",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "SubagentStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/inject-instructions.sh\" SubagentStart common",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/inject-instructions.sh\" SubagentStart role",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/inject-instructions.sh\" SubagentStart project",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/inject-instructions.sh\"",
             "timeout": 5
           }
         ]

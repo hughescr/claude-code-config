@@ -1,7 +1,9 @@
-# Guard mods: operation and rollback
+# Mods: operation and rollback
 
 Status: the `git-guard`, `typescript` and `hugo` guards all run as hooks modules (`guard.ts`/`register.ts`). No shell
 guard remains: their `.sh` hooks are removed, and the `settings.json` `PreToolUse` Bash entry for git-guard is gone.
+craig-core's instruction loading also runs as a hooks module (`my-plugins/craig-core/hooks/register.ts`), with one
+shell fallback for sessions without mods; see "craig-core's instruction module" below.
 
 ## Why a guard can be absent
 
@@ -82,7 +84,68 @@ Then prove the MOD answered, not something else:
 The guard denies Bash commands containing destructive git strings, even inside quotes. Write files that contain them
 with the Write/Edit tool, never shell redirection.
 
+## craig-core's instruction module
+
+`craig-core@craigs-claude-plugins` is installed like git-guard: sessions read it from
+`~/.claude/my-plugins/craig-core/`. Its `hooks/hooks.json` names the module (`"modules": ["./register.ts"]`) beside
+two command hooks, both at a session's edges: the SessionStart fallback `inject-instructions.sh` and the SessionEnd
+`clean-session-env.sh`. No command hook runs on a regular event. The module also checks every Agent call's route and
+effort (a `tool.call` hook), in-process. The module reads the instruction files at use time; a change to `hooks/*.ts`
+needs `/reload-plugins` or a restart. `my-plugins/craig-core/README.md` says which file loads where.
+
+**Verifying it live.** Start a new session with a debug file, in a git repository with a `package.json` (for example
+`claude --debug-file $TMPDIR/ci.txt`), and ask, with no tools: "quote every line that begins with `<!-- craig-core:`,
+and any line containing `Mods are off` or `craig-core could not`". Expected: `MAIN-CLAUDE.md`, `ROUTING.md`,
+`GIT-MAIN.md` and `CODE-MAIN.md`, and neither of the other two. Then have it start a route agent that answers, with no
+tools: "quote every line that begins with `<!-- craig-core:`, the line that begins `The routing table for this
+session`, and any line containing `craig-core could not`". Expected: `SUBAGENT-CLAUDE.md` and `CODE-SUBAGENT.md`, the
+routing line with the absolute path of `ROUTING.md`, no `MAIN-CLAUDE.md` and no recovery notice. Prove the module
+answered:
+
+    grep -E 'craig-core.*instructions \(' $TMPDIR/ci.txt     # one line per event: folder, project type, files
+    grep -E 'hooks module craig-core.*loaded' $TMPDIR/ci.txt
+    grep -c 'Hooks: SubagentStart' $TMPDIR/ci.txt            # 0: no process starts for a sub-agent
+
+The `instructions (<folder>)` lines name the copy of the plugin that answered: with `--plugin-dir`, that copy
+overrides the installed one ("Plugin "craig-core" from --plugin-dir overrides installed version").
+
+**When a hook of the module fails**, the engine skips it. The module's failure handlers keep what other plugins
+answered and add a short notice beginning `craig-core could not load` that names the absolute paths of the files to
+read, so the model reads them itself; the transcript gets a `craig-core instructions:` line. A failed SessionStart keeps
+the shell fallback's text when the fallback ran.
+
+**Module off, plugin on.** Where craig-core's command hooks run but its module does not (the mods flag off in that
+process, an organization policy, or a host that runs command hooks and loads no modules), there is no mods-probe
+notice, and the model's context starts with `<!-- craig-core: fallback for sessions without mods -->` and the notice
+"Mods are off, so craig-core loaded only what follows. The rest is in <folder>/...". It has `MAIN-CLAUDE.md`, the
+session lines, and `COMMON-CLAUDE.md` where it is not native (each named by path instead when it would pass the
+10,000-character cap), but not `ROUTING.md` or the git and code files: the notice tells the model where they are and
+to read them, and to tell every sub-agent in its brief which files to read, because sub-agents get nothing from
+craig-core. The route-and-effort check is absent too: an Agent call to a route agent without `effort`, or with
+`model`, goes through unchecked. To simulate it, load a copy of the plugin whose `hooks/hooks.json` has no `modules` key with
+`--plugin-dir`.
+
+**Plugin off.** `--bare`, safe mode and an untrusted workspace turn off user-installed plugins, so neither the module
+nor the fallback runs: such a session has only the native `~/.claude/CLAUDE.md` (COMMON-CLAUDE.md, on Craig's Mac)
+and no craig-core text at all. Nothing in the plugin can recover that; start the session normally.
+
+What has been proven live, with nested `claude -p` runs on Craig's Mac: the module in a plain folder, in a git code
+project, for a sub-agent of it and for a sub-agent whose own directory is a repository; the route check allowing a route call with `effort` and
+denying one without it (the model received the denial text); and, with the module removed, the fallback, and a route
+call without `effort` going through unchecked. Neither the sub-agent path nor the route check has been run on the
+Claude app, Cowork or cloud sessions.
+
 ## Rollback (never the destructive git forms the guard denies; use `git revert`)
+
+- craig-core's instruction module: revert the whole change, not part of it. If it landed as a merge, `git revert -m 1`
+  that merge commit. Otherwise revert every commit that it added to `develop`, with no path filter (some touch only
+  docs, skills or the budget): take `<before>`, the `develop` commit just before the feature landed, and `<after>`,
+  the feature's last commit on `develop`, then run `git revert --no-edit <before>..<after>`, which reverts every
+  commit of that range, newest first. Check the list with `git log --oneline <before>..<after>` before you revert:
+  it must hold only the feature's commits. A partial revert leaves `tests/budget.ts` importing a removed `hooks/loadout.ts`, the routing skills
+  pointing at a removed `ROUTING.md`, or no route check at all. The full revert restores the three-part shell
+  injector at SessionStart and SubagentStart, the `require-route-effort.sh` PreToolUse hook and generic-dev's
+  `CODING.md` hook. Then `/reload-plugins` or restart.
 
 - git-guard: `git revert` the cutover commit (the one that deleted `hooks/git-guard.sh`; find it with
   `git log --diff-filter=D --format=%h -1 -- hooks/git-guard.sh`). It restores `hooks/git-guard.sh`, its section of

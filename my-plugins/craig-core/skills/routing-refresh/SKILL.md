@@ -1,6 +1,6 @@
 ---
 name: routing-refresh
-description: Update Craig's model-routing rules when Anthropic, OpenAI, or DeepSeek ship or reprice models. Gathers benchmark, price, and effort evidence, then proposes edits to the routing and pairing tables in COMMON-CLAUDE.md and ~/.codex/AGENTS.md, the route agent files, the hook's route list, and EVIDENCE.md, and applies them after approval.
+description: Update Craig's model-routing rules when Anthropic, OpenAI, or DeepSeek ship or reprice models. Gathers benchmark, price, and effort evidence, then proposes edits to the routing and pairing tables in ROUTING.md and ~/.codex/AGENTS.md, the route agent files, the hook's route list, and EVIDENCE.md, and applies them after approval.
 disable-model-invocation: true
 argument-hint: "[model names and/or URLs describing them]"
 ---
@@ -41,28 +41,29 @@ Keep probes tiny; they spend subscription quota.
 - Place each model and effort by matching its AA score and cost per index task against existing rows. Compare at equal scores, not equal effort names.
 - When a vendor's "Nx cheaper" or "Nx faster" claim compares mismatched efforts, say so.
 - A route's allowed efforts are those with a distinct use. Drop an effort that duplicates another or is dominated.
-- Pick challengers by the pairing rule in CLAUDE.md: cross-family, sized to the cost of being wrong.
+- Pick challengers by the pairing rule in ROUTING.md: cross-family, sized to the cost of being wrong.
 
 ## 5. Propose, then wait
 
 Show Craig the planned diffs for:
 
-- `instructions/COMMON-CLAUDE.md`: the routing table (one row per route: its default effort, its other allowed efforts, and the default use) and the pairing table for the default proposers. Keep that file short; it loads into every session and sub-agent.
+- `instructions/ROUTING.md`: the routing table (one row per route: its default effort, its other allowed efforts, and the default use) and the pairing table for the default proposers. Keep that file short; it loads into every main session, and every sub-agent that delegates reads it. `instructions/budget.json` holds its budget.
 - `~/.codex/AGENTS.md`: OpenAI routing/pairing tables and the single catalog-slug mapping line (no Claude or DeepSeek models). `~/.codex` is not under git: back up before editing and show its diff in the proposal.
 - The route agent file(s): `~/.claude/agents/` for `gpt-*` and `deepseek-*`, `agents/` here for Claude routes. The description lists the allowed efforts.
-- The `ROUTES` list in `hooks/require-route-effort.sh` and in `tests/require-route-effort.test.sh`, when a route is added or removed.
+- The `ROUTE_AGENTS` list in `hooks/loadout.ts` (the module's route-and-effort check), when a route is added or removed.
 - `README.md`, if it lists routes.
-- `skills/routing-refresh/EVIDENCE.md`, including its "Rows kept here, not in CLAUDE.md" section (the uses of the other efforts and the pairing rows for the other proposers).
+- `skills/routing-refresh/EVIDENCE.md`, including its "Rows kept here, not in ROUTING.md" section (the uses of the other efforts and the pairing rows for the other proposers).
 
 Flag every point where the evidence contradicts Craig's request. Do not edit anything until he approves.
 
 ## 6. Apply
 
-- Delegate the edits to sub-agents per the CLAUDE.md routing tables. Edit tracked files only with Edit or Write. Replace superseded facts; do not leave "previously" or "superseded" notes.
-- Run both test scripts and report their results:
-  - `bash "${CLAUDE_SKILL_DIR}/../../tests/require-route-effort.test.sh"`
-  - `bash "${CLAUDE_SKILL_DIR}/../../tests/inject-instructions.test.sh"`
-- Get one cross-family check of the table edits (the pairing table especially), using the CLAUDE.md pairing rule.
+- Delegate the edits to sub-agents per the ROUTING.md routing tables. Edit tracked files only with Edit or Write. Replace superseded facts; do not leave "previously" or "superseded" notes.
+- Run these checks and report their results:
+  - `bash "${CLAUDE_SKILL_DIR}/../../tests/routes.test.sh"` (the route list against the agent files and ROUTING.md)
+  - `claude plugin test "${CLAUDE_SKILL_DIR}/../.."` (the module, the route-and-effort check included)
+  - `bun "${CLAUDE_SKILL_DIR}/../../tests/budget.ts"` (the instruction budgets; ROUTING.md counts toward the main session's base)
+- Get one cross-family check of the table edits (the pairing table especially), using the ROUTING.md pairing rule.
 - Sweep for old-model pins: search the instruction files, agent files, skills, and docs for retired model names and IDs, and prefer floating aliases.
 - Do not commit unless Craig asks.
 
