@@ -12,14 +12,16 @@ This plugin provides Claude Code with deep knowledge of Hugo static site generat
 - AWS deployment via Serverless Framework (S3 + CloudFront)
 - JavaScript testing with bun and happy-dom
 
-## Auto-Loading
+## Where it applies
 
-This plugin automatically loads via `claude-smart.sh` when a Hugo project is detected:
+`~/.claude/settings.json` enables this plugin in every session. It applies in a Hugo project: the session's directory, or its repository root, holds one of
 
-- `hugo.toml` in project root
-- `hugo/hugo.toml` in subdirectory
-- `config.toml` in project root
-- `config/config.toml` in subdirectory
+- `hugo.toml`
+- `hugo/hugo.toml`
+- `config/_default/hugo.toml`
+- `config/_default/config.toml`
+
+or the session's directory has a `.claude-mixins` file with the line `hugo`. Elsewhere craig-core's hooks module hides the agents below and the serverless-deploy guard lets commands through; the skills and the `/hugo-build` and `/hugo-preview` commands are listed in every session.
 
 ## Complements JavaScript Plugin
 
@@ -67,7 +69,9 @@ When both Hugo and JavaScript plugins load (common for Hugo projects with `packa
 
 The guard is a hooks module (`hooks/register.ts`, with the logic in `hooks/guard.ts`), declared under `modules` in `hooks/hooks.json`. A mod loads only while Claude Code's hooks-modules feature flag is on, so the guard is absent in a process where the flag is off.
 
-How the plugin loads: `claude-smart.sh` adds it from the working tree (`--plugin-dir ~/.claude/my-plugins/hugo`) for Hugo projects. Two other repos (`misc.rungie.com`, `erica-s-hughes`) enable `hugo@craigs-claude-plugins` from the GitHub marketplace copy, which gets a change only after it is pushed and `claude plugin update hugo@craigs-claude-plugins` is run there. See `my-plugins/MODS-ACTIVATION.md`.
+The guard applies only in a Hugo project (see "Where it applies"; the command's directory and the repository root of either directory count too). A command that may run elsewhere (the word `cd` or `pushd` anywhere, also inside quotes as in `sh -c "cd site && ..."`, or a `-C`, `--cwd`, `--prefix`, `--dir`, `--chdir`, `--project`, `--filter` or `-F` flag) is always denied. It checks in-process, only for a command it would deny, once per main-loop turn; when the check fails, `.claude-mixins` is over 1 MiB, or the hook throws, it denies. If the hook runs past the engine's time budget, the engine asks the hook's `.catch` handler, which denies; that answer stands if it comes within the engine's grace period, and otherwise the command goes through.
+
+How the plugin loads: `hugo@craigs-claude-plugins` is enabled in `~/.claude/settings.json`, and the `craigs-claude-plugins` marketplace is this working tree, so sessions read the plugin from `~/.claude/my-plugins/hugo`. Two other repos (`misc.rungie.com`, `erica-s-hughes`) enable `hugo@craigs-claude-plugins` from the GitHub marketplace copy, which gets a change only after it is pushed and `claude plugin update hugo@craigs-claude-plugins` is run there. See `my-plugins/MODS-ACTIVATION.md`.
 
 ---
 
