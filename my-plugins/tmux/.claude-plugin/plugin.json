@@ -1,5 +1,0 @@
-{
-  "name": "tmux",
-  "description": "Tmux MCP server integration for terminal multiplexer support",
-  "mcpServers": "./.mcp.json"
-}
