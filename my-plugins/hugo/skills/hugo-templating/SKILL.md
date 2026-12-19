@@ -1,6 +1,6 @@
 ---
 name: hugo-templating
-description: This skill should be used for Hugo templating concepts — Go template syntax, layouts and layout lookup, partials, shortcodes, and template debugging.
+description: Use for Hugo templating, such as Go template syntax, layouts and their lookup, partials, shortcodes and template debugging.
 ---
 
 # Hugo Templating

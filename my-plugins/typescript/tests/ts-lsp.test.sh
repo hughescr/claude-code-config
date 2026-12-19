@@ -54,6 +54,7 @@ lacks() { # label haystack needle
 
 nl='
 '
+cr=$(printf '\r')
 
 FIX=$(mktemp -d "${TMPDIR:-/tmp}/ts-lsp-test.XXXXXX") || exit 1
 FIX=$(cd "$FIX" && pwd -P)
@@ -160,6 +161,8 @@ nw() { d=$W/$1; mkd "$d"; }
 
 build_fixtures() {
   mkd "$FIX/brokenroot/bin"
+  mkd "$FIX/spyroot/bin"
+  wf "$FIX/spyroot/bin/ts-lsp" "#!/bin/sh${nl}: >\"$FIX/spy-ran\"${nl}echo matched=no${nl}echo kind=none${nl}"
   mkstub "$FIX/g_tsc7/tsc" 7.0.2
   mkstub "$FIX/g_tsc5/tsc" 5.9.3
   mkstub "$FIX/g_tsgo/tsgo" 7.0.0-dev.20260707.2
@@ -506,6 +509,27 @@ build_fixtures() {
   add_ts "$d" 6.0.3
   add_bin "$d" tsgo
   mkd "$W/we\"ird\\dir"
+  wf "$W/we\"ird\\dir/tsconfig.json" '{}'
+  # Not a TypeScript project, and projects only .claude-mixins or tsconfig.json makes one
+  nw hook_plain
+  nw hook_pkg_nots
+  add_pkg "$d" '{"name":"x","dependencies":{"left-pad":"1.3.0","typescript-eslint":"8"},"keywords":["ts"]}'
+  nw hook_pkg_spaces
+  add_pkg "$d" '{"devDependencies":{"typescript"  : "^7"}}'
+  nw hook_pkg_tab
+  add_pkg "$d" "{\"devDependencies\":{\"typescript\"	:\"^7\"}}"
+  nw hook_pkg_newline
+  add_pkg "$d" "{\"devDependencies\":{\"typescript\"${nl}:\"^7\"}}"
+  nw hook_mixins_suffix
+  wf "$d/.claude-mixins" "typescript2${nl}typescript!${nl}"
+  nw hook_mixins
+  wf "$d/.claude-mixins" "# projects below${nl}  typescript  # forced${nl}"
+  nw hook_mixins_crlf
+  wf "$d/.claude-mixins" "generic-dev$cr${nl}typescript$cr${nl}"
+  nw hook_mixins_other
+  wf "$d/.claude-mixins" "hugo${nl}typescript-extra${nl}# typescript${nl}"
+  nw hook_tsconfig
+  wf "$d/tsconfig.json" '{}'
 }
 
 MODE=dirs
@@ -898,14 +922,33 @@ if [ "$HAVE_JQ" = 1 ]; then
   has "hook: the awkward path survives escaping" "$(printf '%s' "$o" | jq -r .systemMessage)" "$w"
 fi
 
+# outside a TypeScript project the hook says nothing and never runs the launcher
+for p in hook_plain hook_pkg_nots hook_mixins_other hook_mixins_suffix; do
+  rm -f "$FIX/spy-ran"
+  run_hook "$W/$p" "$PB" "$FIX/spyroot"
+  eq "hook: $p is no TypeScript project -> silent exit 0" "$hrc$HO$HE" "0"
+  if [ -e "$FIX/spy-ran" ]; then bad "hook: $p does not run the launcher"; else ok "hook: $p does not run the launcher"; fi
+done
+for p in hook_mixins hook_mixins_crlf hook_tsconfig hook_pkg_spaces hook_pkg_tab hook_pkg_newline; do
+  rm -f "$FIX/spy-ran"
+  run_hook "$W/$p" "$PB" "$FIX/spyroot"
+  if [ -e "$FIX/spy-ran" ]; then ok "hook: $p is a TypeScript project -> the launcher runs"; else bad "hook: $p is a TypeScript project -> the launcher runs"; fi
+  has "hook: $p speaks when no server works" "$HO" "TypeScript LSP unavailable"
+done
+rm -f "$FIX/spy-ran"
+cd "$W/hook_plain" || exit 1
+printf '{}' | CLAUDE_PROJECT_DIR=$W/hook_tsconfig CLAUDE_PLUGIN_ROOT=$FIX/spyroot PATH=$PB "$SH0" "$HOOK" >/dev/null 2>&1
+if [ -e "$FIX/spy-ran" ]; then ok "hook: CLAUDE_PROJECT_DIR, not the cwd, is the workspace"; else bad "hook: CLAUDE_PROJECT_DIR, not the cwd, is the workspace"; fi
+cd "$FIX" || exit 1
+
 # the hook must never fail the session
-run_hook "$FIX" "$PB" "$FIX/no-such-plugin-root"
+run_hook "$W/hook_tsconfig" "$PB" "$FIX/no-such-plugin-root"
 eq "hook: missing launcher -> silent exit 0" "$hrc$HO" "0"
 printf '#!/bin/sh\nexit 1\n' >"$FIX/brokenroot/bin/ts-lsp"
-run_hook "$FIX" "$PB" "$FIX/brokenroot"
+run_hook "$W/hook_tsconfig" "$PB" "$FIX/brokenroot"
 eq "hook: launcher failing -> silent exit 0" "$hrc$HO" "0"
 printf '#!/bin/sh\necho garbage\nexit 0\n' >"$FIX/brokenroot/bin/ts-lsp"
-run_hook "$FIX" "$PB" "$FIX/brokenroot"
+run_hook "$W/hook_tsconfig" "$PB" "$FIX/brokenroot"
 eq "hook: launcher printing garbage -> silent exit 0" "$hrc$HO" "0"
 cd "$FIX" || exit 1
 CLAUDE_PLUGIN_ROOT=$HOOKROOT PATH=$PB "$SH0" "$HOOK" </dev/null >/dev/null 2>&1

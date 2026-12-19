@@ -1,6 +1,12 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "cleanupPeriodDays": 365,
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:8317",
+    "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY": "1",
+    "_CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL": "1",
+    "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "828000"
+  },
   "attribution": {
     "commit": "",
     "pr": "",
@@ -73,7 +79,11 @@
     "mods-probe@craigs-claude-plugins": true,
     "craig-core@craigs-claude-plugins": true,
     "bluesky@craigs-claude-plugins": true,
-    "git-guard@craigs-claude-plugins": true
+    "git-guard@craigs-claude-plugins": true,
+    "generic-dev@craigs-claude-plugins": true,
+    "javascript@craigs-claude-plugins": true,
+    "typescript@craigs-claude-plugins": true,
+    "hugo@craigs-claude-plugins": true
   },
   "extraKnownMarketplaces": {
     "craigs-claude-plugins": {

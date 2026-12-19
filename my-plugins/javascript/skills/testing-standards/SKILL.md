@@ -1,6 +1,6 @@
 ---
 name: testing-standards
-description: Use when writing or reviewing JavaScript/TypeScript tests, especially time-dependent code (timers, dates) or test concurrency/flakiness, or when applying mutation testing as a quality gate. Provides mandatory standards for testing time-dependent code and mutation testing as a secondary quality gate.
+description: Use when writing or reviewing JavaScript or TypeScript tests, above all of time-dependent code (timers, dates), flaky or concurrent tests, and mutation testing as a quality gate.
 ---
 
 # JavaScript/TypeScript Testing Standards

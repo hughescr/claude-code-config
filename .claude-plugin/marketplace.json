@@ -49,11 +49,6 @@
       "description": "DuckDB MCP server for data analysis"
     },
     {
-      "name": "tmux",
-      "source": "./my-plugins/tmux",
-      "description": "Tmux MCP server integration for terminal multiplexer support"
-    },
-    {
       "name": "git-guard",
       "source": "./my-plugins/git-guard",
       "description": "Blocks destructive git commands that discard uncommitted work (in-process tool.call mod)"

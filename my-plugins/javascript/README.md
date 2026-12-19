@@ -39,4 +39,4 @@ These tools work automatically with the TypeScript Language Server configured by
 
 ## Usage
 
-This plugin is automatically loaded for projects with `package.json`. It builds on the generic-dev plugin which provides symbolic editing tools (for refactoring via AST-based edits) and documentation lookup.
+`~/.claude/settings.json` enables this plugin in every session. It applies where the session's directory, or its repository root, has a `package.json`, or the session's directory has a `.claude-mixins` file with the line `javascript`; elsewhere craig-core's hooks module hides its agent. Its skills and MCP server are there in every session. It builds on the generic-dev plugin which provides symbolic editing tools (for refactoring via AST-based edits) and documentation lookup.

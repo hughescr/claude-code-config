@@ -1,6 +1,6 @@
 ---
 name: hugo-content-structure
-description: This skill should be used when the user mentions "content organization", "frontmatter", "taxonomy", "archetype", "page bundle", "leaf bundle", "branch bundle", "_index.md", "section pages", "draft content", "related content", "hugo new", "content types", "tags", "categories", or any Hugo content structure questions. Provides comprehensive guidance on organizing Hugo content, writing frontmatter, configuring taxonomies, and using archetypes.
+description: Use for a Hugo site's content, such as front matter, page bundles, sections, taxonomies, archetypes, drafts and hugo new.
 ---
 
 # Hugo Content Structure

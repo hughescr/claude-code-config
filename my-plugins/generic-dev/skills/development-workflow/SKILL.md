@@ -1,6 +1,6 @@
 ---
 name: development-workflow
-description: Use when the user needs language-agnostic code navigation (LSP lookups, finding references before a change, before/after-change quality checks), or wants guidance on development workflow and quality gates for a codebase. Covers built-in LSP tools.
+description: Use for language-agnostic code navigation with the LSP tools (definitions, references before a change) and for a codebase's workflow and quality gates.
 ---
 
 # Development Workflow Standards

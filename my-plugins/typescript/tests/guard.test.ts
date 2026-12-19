@@ -168,12 +168,72 @@ describe('performance (adversarial 1 MB inputs stay linear)', () => {
 // the call arriving and a deny by it not arriving.
 const BASH_RESULT = { result: 'ok' } as const
 
-function engineStub(on: On, state: { reached: number; runs: ProcessRunCall[] }, run?: (call: ProcessRunCall) => ProcessRunAnswer) {
+/** The files of the stand-in disk, by path: a text, or `DIR` for a directory. */
+type Disk = Record<string, string>
+const DIR = '<dir>'
+const TS_PROJECT: Disk = { '/work/dir/tsconfig.json': '{}' }
+
+type Place = {
+  cwd?: string
+  root?: string
+  /** The repository root `$.vcs.detect` answers for the command's directory; none when absent. */
+  repo?: string
+  /** Repository roots by the path asked about, beside `repo`. */
+  repos?: Record<string, string>
+  /** File sizes that differ from the text's length. */
+  sizes?: Record<string, number>
+  /** `$.vcs.detect` fails. */
+  vcsFails?: boolean
+  /** Paths that exist and cannot be read. */
+  unreadable?: readonly string[]
+  /** `$.session.root` fails. */
+  rootFails?: boolean
+}
+
+/** Stands in for the session's place and its disk; counts the checks the guard makes. */
+function projectStub(on: On, disk: Disk, place: Place = {}): { checks: number } {
+  const seen = { checks: 0 }
+  const unreadable = new Set(place.unreadable ?? [])
+  on('session.cwd', () => ({ value: place.cwd ?? '/work/dir' }))
+  on('session.root', () => (place.rootFails === true ? { deny: 'no root' } : { value: place.root ?? place.cwd ?? '/work/dir' }))
+  on('vcs.detect', (_$, e) => {
+    if (place.vcsFails === true) throw new Error('vcs is down')
+    const cwd = place.cwd ?? '/work/dir'
+    const repo = place.repos?.[e.path] ?? (e.path === cwd ? place.repo : undefined)
+    return repo === undefined
+      ? null
+      : { vcs: 'git', root: repo, mainRoot: repo, revision: null, branch: 'main', defaultBranch: null, remote: null }
+  })
+  on('fs.exists', (_$, e) => {
+    seen.checks++
+    return { value: disk[e.path] !== undefined || unreadable.has(e.path) }
+  })
+  on('fs.stat', (_$, e) => {
+    const text = disk[e.path]
+    const size = place.sizes?.[e.path] ?? (text === undefined || text === DIR ? 0 : text.length)
+    return { value: { kind: text === DIR ? 'dir' : 'file', size, mtimeMs: 0, isLink: false, version: 1 } } as never
+  })
+  on('fs.read', (_$, e) => {
+    const text = disk[e.path]
+    if (text === undefined || unreadable.has(e.path)) return { deny: `EACCES: ${e.path}` }
+    const from = e.offset ?? 0
+    return { value: e.length === undefined ? text.slice(from) : text.slice(from, from + e.length) }
+  })
+  return seen
+}
+
+function engineStub(
+  on: On,
+  state: { reached: number; runs: ProcessRunCall[] },
+  run?: (call: ProcessRunCall) => ProcessRunAnswer,
+  disk: Disk = TS_PROJECT,
+  place: Place = {},
+) {
   on('tool.call', { tool: 'Bash' }, () => {
     state.reached++
     return BASH_RESULT
   })
-  on('session.cwd', () => ({ value: '/work/dir' }))
+  projectStub(on, disk, place)
   on('process.run', (_$, e) => {
     const call = { argv: e.argv, init: e.init }
     state.runs.push(call)
@@ -299,5 +359,118 @@ describe('glob expansion fallback', () => {
     const state = { reached: 0, runs: [] as ProcessRunCall[] }
     engineStub(on, state, () => ({ value: expansion('js/x.js\0', { isStdoutTruncated: true }) }))
     await expectDeny($, state, 'tsc nomatch*.ts')
+  })
+})
+
+// The plugin loads in every session, so the guard first checks that it is in a TypeScript project.
+describe('only in a TypeScript project', () => {
+  const DENIED = 'tsc src/a.ts'
+  const setup = (on: On, disk: Disk, place: Place = {}) => {
+    const state = { reached: 0, runs: [] as ProcessRunCall[] }
+    engineStub(on, state, noMatchRun, disk, place)
+    return state
+  }
+  const outcome = async ($: Engine): Promise<'allow' | 'deny'> =>
+    denyOf(await $.tool.call({ tool: 'Bash', command: DENIED })) === undefined ? 'allow' : 'deny'
+
+  const cases: readonly [string, Disk, Place, 'allow' | 'deny'][] = [
+    ['a plain folder: passed through', {}, {}, 'allow'],
+    ['package.json without typescript: passed through', { '/work/dir/package.json': '{"name":"x"}' }, {}, 'allow'],
+    ['tsconfig.json: guarded', TS_PROJECT, {}, 'deny'],
+    ['a typescript devDependency: guarded', { '/work/dir/package.json': '{"devDependencies":{"typescript":"^5"}}' }, {}, 'deny'],
+    ['a typescript dependency: guarded', { '/work/dir/package.json': '{"dependencies":{"typescript":"7.0.2"}}' }, {}, 'deny'],
+    ['broken package.json: passed through', { '/work/dir/package.json': '{"devDependencies":' }, {}, 'allow'],
+    ['a tsconfig.json directory does not count', { '/work/dir/tsconfig.json': DIR }, {}, 'allow'],
+    ['tsconfig.json at the session root: guarded', { '/work/tsconfig.json': '{}' }, { cwd: '/work/dir/sub', root: '/work' }, 'deny'],
+    ['tsconfig.json at the repository root: guarded', { '/repo/tsconfig.json': '{}' }, { cwd: '/repo/src', repo: '/repo' }, 'deny'],
+    ['.claude-mixins naming typescript: guarded', { '/work/dir/.claude-mixins': '# here\n typescript \n' }, {}, 'deny'],
+    ['.claude-mixins naming only others: passed through', { '/work/dir/.claude-mixins': 'hugo\ngeneric-dev # x\n' }, {}, 'allow'],
+    ['.claude-mixins at the repository root does not count', { '/repo/.claude-mixins': 'typescript\n' }, { cwd: '/repo/src', repo: '/repo' }, 'allow'],
+    ['tsconfig.json at the session repository root, the command elsewhere: guarded', { '/repo/tsconfig.json': '{}' }, { cwd: '/other', root: '/repo/pkg', repos: { '/repo/pkg': '/repo' } }, 'deny'],
+    ['a BOM before package.json: still read', { '/work/dir/package.json': '\uFEFF{"devDependencies":{"typescript":"^5"}}' }, {}, 'deny'],
+    ['a package.json over 1 MiB: guarded, not read in part', { '/work/dir/package.json': '{"name":"x"}' }, { sizes: { '/work/dir/package.json': 1_048_577 } }, 'deny'],
+    ['a .claude-mixins over 1 MiB: guarded', { '/work/dir/.claude-mixins': 'hugo\n' }, { sizes: { '/work/dir/.claude-mixins': 1_048_577 } }, 'deny'],
+    ['a version-control error: guarded', {}, { vcsFails: true }, 'deny'],
+    ['an unreadable package.json: guarded', {}, { unreadable: ['/work/dir/package.json'] }, 'deny'],
+    ['no session root: guarded', {}, { rootFails: true }, 'deny'],
+  ]
+  for (const [label, disk, place, expected] of cases) {
+    test(label, async ($, on) => {
+      const state = setup(on, disk, place)
+      expect(await outcome($)).toBe(expected)
+      expect(state.reached).toBe(expected === 'allow' ? 1 : 0)
+    })
+  }
+
+  // A command that may run elsewhere is judged without looking at the project.
+  const moves: readonly string[] = [
+    'cd sub && tsc file.ts',
+    'cd sub; tsc file.ts',
+    'pushd sub && tsc file.ts',
+    'true|cd sub && tsc file.ts',
+    'pnpm -C sub tsc file.ts',
+    'yarn --cwd sub tsc file.ts',
+    'npm --prefix=sub exec tsc file.ts',
+    'tsc --project sub/tsconfig.json file.ts',
+    'bash -lc "cd sub && tsc file.ts --noEmit"',
+    "sh -c 'pushd sub && tsc file.ts --noEmit'",
+    '(cd sub && tsc file.ts --noEmit)',
+    'pnpm --filter web exec tsc file.ts',
+    'pnpm --filter=web exec tsc file.ts',
+    'pnpm -F web exec tsc file.ts',
+  ]
+  for (const command of moves) {
+    test(`${JSON.stringify(command)} in a plain folder: guarded`, async ($, on) => {
+      const state = setup(on, {})
+      const r = await $.tool.call({ tool: 'Bash', command })
+      expect(denyOf(r)).toBe(TSC_REASON)
+      expect(state.reached).toBe(0)
+    })
+  }
+
+  test('a cd-like word that is no cd changes nothing', async ($, on) => {
+    const state = setup(on, {})
+    const commands = [
+      'abcd x; tsc file.ts',
+      'echo cdrom && tsc file.ts',
+      'ls -P && tsc file.ts',
+      'tool --cd-x && tsc file.ts',
+      './cd && tsc file.ts',
+      'mkdir -p build && tsc file.ts',
+    ]
+    for (const command of commands) {
+      expect(denyOf(await $.tool.call({ tool: 'Bash', command }))).toBeUndefined()
+    }
+    expect(state.reached).toBe(commands.length)
+  })
+
+  test('a command the guard does not judge checks nothing', async ($, on) => {
+    const state = { reached: 0, runs: [] as ProcessRunCall[] }
+    on('tool.call', { tool: 'Bash' }, () => {
+      state.reached++
+      return BASH_RESULT
+    })
+    const seen = projectStub(on, {})
+    await $.tool.call({ tool: 'Bash', command: 'ls src' })
+    await $.tool.call({ tool: 'Bash', command: 'mytsc a.ts' })
+    expect(seen.checks).toBe(0)
+    expect(state.reached).toBe(2)
+  })
+
+  test('the answer is kept for the turn and asked again after the next main-loop turn starts', async ($, on) => {
+    const disk: Disk = {}
+    on('tool.call', { tool: 'Bash' }, () => BASH_RESULT)
+    on('turn.start', (_$, e) => ({ turnId: e.turnId }))
+    on('process.run', () => ({ value: expansion('') }))
+    const seen = projectStub(on, disk)
+    expect(await outcome($)).toBe('allow')
+    const first = seen.checks
+    disk['/work/dir/tsconfig.json'] = '{}' // tsc --init, mid-turn
+    expect(await outcome($)).toBe('allow')
+    expect(seen.checks).toBe(first)
+    await $.turn.start({ text: 'sub', turnId: 't0', agentId: 'a1' })
+    expect(await outcome($)).toBe('allow')
+    await $.turn.start({ text: 'next', turnId: 't1' })
+    expect(await outcome($)).toBe('deny')
   })
 })

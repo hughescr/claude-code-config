@@ -1,7 +1,8 @@
 #!/bin/sh
 # typescript: SessionStart check of the TypeScript language server choice.
 #
-# Runs `bin/ts-lsp --explain` (the same resolution the launcher execs) and stays
+# Outside a TypeScript project (see below) it exits at once, silent. Otherwise it
+# runs `bin/ts-lsp --explain` (the same resolution the launcher execs) and stays
 # silent when the server the project's package.json declares was found. When a fallback or no server
 # was chosen it prints one SessionStart JSON object: `systemMessage` shows the
 # text to the user in the terminal, and `additionalContext` gives Claude the same
@@ -19,6 +20,36 @@ export LC_ALL
 
 # Drain the hook input JSON so Claude Code never writes into a closed pipe.
 while IFS= read -r _line || [ -n "$_line" ]; do :; done 2>/dev/null
+
+# The plugin loads in every session; outside a TypeScript project say nothing and
+# start nothing. The workspace ($CLAUDE_PROJECT_DIR, else the cwd) is one when it
+# has tsconfig.json, a package.json holding the string "typescript" anywhere (a
+# key in any section, whatever spacing precedes its colon; a false hit only runs
+# the check), or a .claude-mixins line naming typescript.
+ws=${CLAUDE_PROJECT_DIR:-$PWD}
+is_ts=
+if [ -f "$ws/tsconfig.json" ]; then
+  is_ts=1
+else
+  if [ -f "$ws/package.json" ]; then
+    while IFS= read -r _line || [ -n "$_line" ]; do
+      case $_line in *'"typescript"'*) is_ts=1; break ;; esac
+    done <"$ws/package.json" 2>/dev/null
+  fi
+  if [ -z "$is_ts" ] && [ -f "$ws/.claude-mixins" ]; then
+    set -f
+    while IFS= read -r _line || [ -n "$_line" ]; do
+      # shellcheck disable=SC2086 # split on purpose: it trims the name
+      set -- ${_line%%#*}
+      # Drop one trailing control character: a CRLF file's carriage return (no
+      # process can make a CR literal here). Any other trailing character, as in
+      # typescript2 or typescript!, keeps the name from matching.
+      if [ "$#" = 1 ] && [ "${1%[[:cntrl:]]}" = typescript ]; then is_ts=1; break; fi
+    done <"$ws/.claude-mixins" 2>/dev/null
+    set +f
+  fi
+fi
+[ -n "$is_ts" ] || exit 0
 
 root=${CLAUDE_PLUGIN_ROOT:-}
 if [ -z "$root" ]; then

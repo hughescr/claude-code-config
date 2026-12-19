@@ -6,10 +6,10 @@ Code tab, the Claude app (chat and Cowork), and cloud sessions.
 | Part | Contents |
 |---|---|
 | `instructions/` | `COMMON-CLAUDE.md` (the global CLAUDE.md), `MAIN-CLAUDE.md` (main session), `SUBAGENT-CLAUDE.md` (sub-agents), `ROUTING.md` (the routing and pairing tables), `GIT.md`, `GIT-MAIN.md` (git repositories), `CODE.md`, `CODE-MAIN.md`, `CODE-SUBAGENT.md` (code projects), and `budget.json` (their character budgets). Each rule lives in exactly one file. |
-| `hooks/` | The hooks module `register.ts` (with `load.ts` and `loadout.ts`), which loads the instructions and checks every Agent call's route and effort; `inject-instructions.sh`, the SessionStart fallback for sessions without mods; `clean-session-env.sh`, run at SessionEnd. Command hooks run only at session start and end. |
+| `hooks/` | The hooks module `register.ts` (with `load.ts` and `loadout.ts`), which loads the instructions, checks every Agent call's route and effort, and hides the mixin plugins' agents where they do not apply; `inject-instructions.sh`, the SessionStart fallback for sessions without mods; `clean-session-env.sh`, run at SessionEnd. Command hooks run only at session start and end. |
 | `agents/` | The Claude route agents (`opus`, `sonnet`, `haiku`, `fable`: one per model, pinning the model and no effort) and `craig-core:project-steward` (pins both). Plugin agents are namespaced: `subagent_type: "craig-core:sonnet", effort: "high"`. |
 | `skills/` | `my-writing-style` (invoked as `craig-core:my-writing-style`), `routing-refresh` (Craig runs `/routing-refresh`; its `EVIDENCE.md` holds the facts behind the routes and the rarer routing rows), and `gpt-briefing` (how to brief `gpt-sol` and `gpt-astra`; MAIN-CLAUDE.md tells the orchestrator to load it before the first brief to either model). |
-| `tests/` | `instructions.test.ts` and `route-effort.test.ts` (the module, under `claude plugin test`), `budget.ts` (the instruction budgets, under bun) and `budget.test.sh` (its checks of a broken budget file), `inject-instructions.test.sh`, `routes.test.sh` (the route list against the agent files and ROUTING.md), `clean-session-env.test.sh`. |
+| `tests/` | `instructions.test.ts` (instructions, `.claude-mixins` and the mixin agents) and `route-effort.test.ts` (the module, under `claude plugin test`), `budget.ts` (the instruction budgets, under bun) and `budget.test.sh` (its checks of a broken budget file), `inject-instructions.test.sh`, `routes.test.sh` (the route list against the agent files and ROUTING.md), `clean-session-env.test.sh`. |
 
 The cross-family route agents (`gpt-*`, `deepseek-*`) are not here: they live in `~/.claude/agents/` on Craig's Mac,
 because they only work through the local utraque proxy. ROUTING.md's Route availability rule says when they may be
@@ -32,8 +32,9 @@ Each file is loaded only for the role and project type it applies to:
 A git repository is any folder `$.vcs.detect` places in a git working copy (a subdirectory or a worktree too). A code
 project has a marker file in the folder or at the repository root: `package.json`, `tsconfig.json`, `Cargo.toml`,
 `go.mod`, `Package.swift`, `*.xcodeproj`, `CMakeLists.txt`, `compile_commands.json`, `pyproject.toml`, `deno.json`
-or `bunfig.toml` (a directory of one of those names does not count). The fixed names are checked all at once and the
-first hit answers; a folder is listed only to look for `*.xcodeproj`. Within a turn a folder is detected once, except
+or `bunfig.toml` (a directory of one of those names does not count), or the folder's own `.claude-mixins` file names
+`generic-dev`. The fixed names are checked all at once and the first hit answers; a folder is listed only to look for
+`*.xcodeproj`. Within a turn a folder is detected once, except
 that a sub-agent's start and a session's start, clear or compaction detect afresh and keep that answer for the
 rebuilt `prompt.context`. When detection fails, the folder counts as both, so an
 error loads more, never less. For the main session the folder is always the session's project root
@@ -67,6 +68,8 @@ use time, so an edited file reaches the next conversation without a reload.
   pending until an answer completes or fails, so it is not repeated while it waits; a sub-agent start in the session
   root and a session start, clear or compaction ask the same way when their fresh detection finds a change.
 - `tool.call` (matcher `Agent`) checks the route calling convention; see Route effort enforcement below.
+- `agent.offer` (agent types named `generic-dev:*`, `javascript:*`, `typescript:*`, `hugo:*`) hides a mixin plugin's
+  agent types where that mixin does not apply in the session root; see Mixin agents below.
 - A project's own file is read only when it is a regular file of at most 16,384 bytes (`PROJECT_FILE_LIMIT`) that
   lands inside the project's `.claude` folder, itself inside the project; a link to the plugin's own file is skipped.
   Otherwise one line names it and says why; only a file that is merely too large is offered for reading. Both loaders
@@ -102,6 +105,20 @@ other plugin's SessionStart text. The script is POSIX `sh` with no `jq`, so it r
 `MAIN-CLAUDE.md` and `ROUTING.md`, or plus `SUBAGENT-CLAUDE.md`) and for what each project type adds; `tests/budget.ts`
 checks every component against it and prints the whole table, worst case included. The budget is deliberate: to add a
 rule, cut one, or raise the number in the same commit and say why in the commit message.
+
+## Mixin agents
+
+`~/.claude/settings.json` enables the mixin plugins `generic-dev`, `javascript`, `typescript` and `hugo` in every
+session. The same detection that loads the instructions (same folders, same per-turn cache, all checks at once)
+tells which of them apply in the session root: `generic-dev` in a code project, `javascript` where `package.json` is,
+`typescript` where `tsconfig.json` is or `package.json` declares a `typescript` dependency or devDependency, `hugo`
+where `hugo.toml`, `hugo/hugo.toml`, `config/_default/hugo.toml` or `config/_default/config.toml` is, each in the
+folder or at its repository root. The folder's own `.claude-mixins` (one name per line, `#` starts a comment, other
+names ignored) makes each mixin it names apply there. The `agent.offer` hook (`MIXIN_AGENT` and `mixinOfAgent` in
+`hooks/loadout.ts`) keeps the agent types of a mixin that does not apply out of the agent listing and refuses their
+dispatch; an offer to resume an agent is never refused. When detection fails (a `package.json` or `.claude-mixins` over 1 MiB
+counts, as it is never read in part), or the hook fails, every mixin agent is offered. A sub-agent's listing is judged by the session root too. Skills cannot be hidden, so the mixins' skills are
+listed in every session.
 
 ## Route effort enforcement
 

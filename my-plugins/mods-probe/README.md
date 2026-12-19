@@ -77,9 +77,8 @@ Cross-check the cached flag value with `jq '.cachedGrowthBookFeatures.tengu_plug
 ## How it loads
 
 Installed from the `craigs-claude-plugins` marketplace and enabled in `~/.claude/settings.json`
-(`enabledPlugins`), which covers every session on this machine in any directory: the CLI (with or without
-`claude-smart.sh`) and the desktop app, which share user settings. `claude-smart.sh --plugin-dir` is not used: it
-only loads plugins by project type and never reaches the desktop app.
+(`enabledPlugins`), which covers every session on this machine in any directory: the CLI and the desktop app,
+which share user settings.
 
 After editing the module, bump `version` in `.claude-plugin/plugin.json`, then
 `claude plugin marketplace update craigs-claude-plugins && claude plugin update mods-probe@craigs-claude-plugins`

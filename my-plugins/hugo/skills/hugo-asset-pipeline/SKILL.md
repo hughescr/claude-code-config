@@ -1,6 +1,6 @@
 ---
 name: hugo-asset-pipeline
-description: This skill should be used when the user mentions "scss", "sass", "css processing", "javascript bundling", "js.Build", "hugo pipes", "asset pipeline", "fingerprint", "cache busting", "minify assets", "image processing", "responsive images", "webp", "toCSS", "resources.Get", "resources.Concat", "sri", "subresource integrity", or any Hugo asset processing topics. Provides comprehensive guidance on Hugo's built-in asset pipeline for SCSS compilation, JavaScript bundling, image optimization, and cache management.
+description: Use for Hugo Pipes asset work in a Hugo site, such as SCSS, js.Build bundling, image processing, minifying, fingerprinting and subresource integrity.
 ---
 
 # Hugo Asset Pipeline (Hugo Pipes)
