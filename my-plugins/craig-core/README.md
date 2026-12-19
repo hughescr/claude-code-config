@@ -175,6 +175,4 @@ bun my-plugins/craig-core/tests/budget.ts                      # instruction bud
 bash my-plugins/craig-core/tests/budget.test.sh                # the budget check rejects broken budget files
 bash my-plugins/craig-core/tests/inject-instructions.test.sh   # fallback, under sh, dash, ksh and bash
 bash my-plugins/craig-core/tests/routes.test.sh                # route list against agent files and ROUTING.md
-bash my-plugins/craig-core/tests/clean-session-env.test.sh     # SessionEnd cleanup, same shells, with and without jq
-bash tests/hooks-test.sh                                       # repo-level PreToolUse hooks
-```
+bash my-plugins/craig-core/tests/clean-session-env.test.sh     # SessionEnd cleanup, same shells, with and without jq```

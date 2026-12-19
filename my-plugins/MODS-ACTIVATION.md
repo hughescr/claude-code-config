@@ -144,9 +144,9 @@ Claude app, Cowork or cloud sessions.
   `CODING.md` hook. Then `/reload-plugins` or restart.
 
 - git-guard: `git revert` the cutover commit (the one that deleted `hooks/git-guard.sh`; find it with
-  `git log --diff-filter=D --format=%h -1 -- hooks/git-guard.sh`). It restores `hooks/git-guard.sh`, its section of
-  `tests/hooks-test.sh` and the `settings.json` `PreToolUse` Bash element. Or re-add that element to
-  `hooks.PreToolUse` in `~/.claude/settings.json` by hand with the Edit tool, keeping the `Skill` element, with this
+  `git log --diff-filter=D --format=%h -1 -- hooks/git-guard.sh`). It restores `hooks/git-guard.sh` and the
+  `settings.json` `PreToolUse` Bash element (`tests/hooks-test.sh` no longer exists, so resolve that file's conflict
+  by leaving it deleted). Or add that element as `hooks.PreToolUse` in `~/.claude/settings.json` by hand with the Edit tool, with this
   exact JSON (the script is then back from the revert, or from git history):
   `{"matcher": "Bash", "hooks": [{"type": "command", "command": "${HOME}/.claude/hooks/git-guard.sh", "timeout": 5}]}`
   To switch the mod off as well: `claude plugin disable git-guard@craigs-claude-plugins` (or `uninstall`), then

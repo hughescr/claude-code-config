@@ -8,7 +8,7 @@ Personal Claude Code configuration with plugin-based architecture, custom hooks,
 - **Portable core**: the `craig-core` plugin carries the global instructions, the Claude route agents, and the core skills, so they reach the Claude app (chat and Cowork) and cloud sessions as well as the local CLI
 - **Orchestrator Mode**: the instructions configure Claude as a delegating orchestrator that spawns sub-agents for implementation work, and makes an edit itself only when that costs less context than briefing an agent, with a **Workflow engine** for large, opted-in, programmatically-enforced fan-out
 - **Environment-adaptive routing**: cross-family (GPT, DeepSeek) agent routes are used only where the local utraque proxy serves them; everywhere else the routing falls back to Claude-only pairings
-- **Custom Hooks**: PreToolUse and SessionStart hooks for workflow automation
+- **Custom Hooks**: hooks modules for everything that runs on tool calls, and shell hooks only at session start and end
 - **Marketplace Integration**: This repo doubles as a plugin marketplace; plugins are *available* everywhere; the core ones and the language mixins are enabled in every session, the rest per project
 
 ## Installing via marketplace
@@ -42,7 +42,7 @@ line, `#` starts a comment) makes each of the four that it names apply there wha
 
 ## Surfaces
 
-- **Mac CLI and Desktop Code** load `~/.claude` directly, so both read `settings.json`. In the CLI its `env` block sends model requests through the utraque proxy (see `UTRAQUE-SETTINGS-DELTA.md`), checked live. Desktop Code ignores a base URL that settings supply and talks to Anthropic directly: the app manages provider routing for the sessions it starts (`CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST`), and the binary's own message says "settings-sourced provider/auth configuration does not apply". So Desktop Code has no `gpt-*` or `deepseek-*` routes. `settings.json` hooks (plugin-skill approval) run only on these two; the git-guard mod loads from the installed plugin when the hooks-modules flag is on. On the Mac, an installed plugin shadows its `@synced` copy from claude.ai, so nothing loads twice.
+- **Mac CLI and Desktop Code** load `~/.claude` directly, so both read `settings.json`. In the CLI its `env` block sends model requests through the utraque proxy (see `UTRAQUE-SETTINGS-DELTA.md`), checked live. Desktop Code ignores a base URL that settings supply and talks to Anthropic directly: the app manages provider routing for the sessions it starts (`CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST`), and the binary's own message says "settings-sourced provider/auth configuration does not apply". So Desktop Code has no `gpt-*` or `deepseek-*` routes. The `settings.json` SessionStart hook and permission rules (which allow the two Hugo commands that declare `allowed-tools`; skills without it need no approval) apply only on these two; the git-guard mod loads from the installed plugin when the hooks-modules flag is on. On the Mac, an installed plugin shadows its `@synced` copy from claude.ai, so nothing loads twice.
 - **Claude app** (chat and Cowork) gets only plugins synced to the claude.ai account. Where it loads craig-core's hooks module, the module injects the instructions as on the Mac. Where it runs only command hooks, craig-core's SessionStart fallback injects `MAIN-CLAUDE.md`, `COMMON-CLAUDE.md` and a notice that names the other files to read; sub-agents then get no craig-core text, and Agent calls are not checked for route and effort. Agents and hook context can arrive a moment after the session starts, so check again before assuming they are missing. Skills arrive through the sync, not uploads (`syncClaudeAiSkills: false` stops the upload sync). The app has no shell on the Mac, and its Mac-side tools (local MCP servers, granted folders, browser, computer use) work only while the Claude Desktop app is open. Make Mac changes in Claude Code (CLI, Desktop Code, or Remote Control from the phone). Do not enable `mods-probe` in the Claude app; it is a Mac-only diagnostic.
 - **Cloud sessions** (claude.ai/code) get the cloned repo's committed `.claude/`, the environment's variables and setup script, and the account's synced plugins. They cannot reach the proxy, which listens on the Mac's `127.0.0.1`, and `ANTHROPIC_BASE_URL` must be set before Claude Code starts, so routing there is Claude-only.
 - **Untested:** craig-core's hooks module (instruction loading and the route-and-effort check) on Desktop Code, cloud and the Claude app, and `routing-refresh` on the Claude app and cloud. The module, its sub-agent path and its route check are verified on the Mac CLI only; the shell hooks that it replaced were verified on more surfaces, and that does not carry over to it.
@@ -57,7 +57,7 @@ my-plugins/<plugin-name>/
 ├── .claude-plugin/     # Plugin metadata
 ├── agents/             # Specialized agent configurations
 ├── commands/           # Custom slash commands
-├── hooks/              # PreToolUse/PostToolUse hooks
+├── hooks/              # SessionStart hook scripts
 ├── skills/             # Invokable skills
 └── README.md           # Plugin documentation
 ```
@@ -105,6 +105,6 @@ starting a session. `UTRAQUE-SETTINGS-DELTA.md` says what each variable does and
 - `settings.json` - Permissions, hooks, the utraque proxy environment, model preferences, marketplace registration, enabled plugins
 - `my-plugins/` - Plugin sources (agents, skills, hooks, commands) served via the marketplace
 - `agents/` - The cross-family route agents (`gpt-*`, `deepseek-*`); local only, they need the utraque proxy
-- `hooks/` - Global hook scripts (plugin-skill approval, mods flag reconcile, utraque health)
-- `tests/` - Hook test runner (`tests/hooks-test.sh`); craig-core's hook, module and budget tests are in `my-plugins/craig-core/tests/`
+- `hooks/` - Global SessionStart hook scripts (mods flag reconcile, utraque health)
+- Tests live with each plugin: craig-core's hook, module and budget tests are in `my-plugins/craig-core/tests/`
 - `UTRAQUE-SETTINGS-DELTA.md` - How the utraque proxy is wired in through `settings.json`
