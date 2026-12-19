@@ -8,19 +8,28 @@ import type { EngineInterface, InstructionFile } from 'claude-code'
 import {
   CODE_MARKER_FILES,
   COMMON_FILE,
+  type Detection,
+  HUGO_CONFIG_FILES,
   INSTRUCTIONS_DIR,
+  MIXINS_FILE,
+  type Mixin,
+  type MixinKind,
   PROJECT_FILE,
   PROJECT_FILE_LIMIT,
   PROJECT_TYPE_NAMES,
   type ProjectKind,
   type Role,
+  SMALL_FILE_LIMIT,
   availabilityLine,
+  declaresTypescript,
   effortLine,
-  everyType,
+  everyMixin,
+  everything,
   fileHeader,
   firstTrue,
   isCrossFamilyAgentFile,
   isXcodeProject,
+  parseMixins,
   projectSection,
   projectSkipped,
   sameText,
@@ -34,7 +43,7 @@ type Dollar = EngineInterface
 export type Loaded = { readonly name: string; readonly path: string; readonly text: string; readonly isRead: boolean }
 
 /** Detection answers kept for one main-loop turn, by directory. */
-export type DetectCache = Map<string, Promise<ProjectKind>>
+export type DetectCache = Map<string, Promise<Detection>>
 
 const reason = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
@@ -97,30 +106,97 @@ async function hasCodeMarker($: Dollar, dirs: readonly string[]): Promise<boolea
   return listings.some(entries => entries.some(isXcodeProject))
 }
 
-async function detectNow($: Dollar, dir: string): Promise<ProjectKind> {
+/** True when any of `names` is a marker file in any of `dirs`; all are checked at once. */
+async function hasAnyFile($: Dollar, dirs: readonly string[], names: readonly string[]): Promise<boolean> {
+  const checks = await Promise.all(dirs.flatMap(dir => names.map(name => isMarkerFile($, `${dir}/${name}`))))
+  return checks.some(Boolean)
+}
+
+/**
+ * A small marker file's text; undefined when there is none. Rejects for a file over `SMALL_FILE_LIMIT`, which is
+ * never read in part, so detection fails as a whole.
+ */
+async function readSmallMarker($: Dollar, path: string): Promise<string | undefined> {
+  if (!(await $.fs.exists(path))) return undefined
+  const stat = await $.fs.stat(path)
+  if (stat.kind === 'dir') return undefined
+  if (stat.size > SMALL_FILE_LIMIT) throw new Error(`${path} is over ${SMALL_FILE_LIMIT} bytes`)
+  const text = await $.fs.read(path)
+  return typeof text === 'string' ? text : ''
+}
+
+/** True when a `package.json` in one of `dirs` declares a `typescript` dependency. */
+async function declaresTypescriptIn($: Dollar, dirs: readonly string[]): Promise<boolean> {
+  const texts = await Promise.all(dirs.map(dir => readSmallMarker($, `${dir}/package.json`)))
+  return texts.some(text => text !== undefined && declaresTypescript(text))
+}
+
+/** The mixins JavaScript, TypeScript and Hugo, by their marker files in any of `dirs`. */
+async function markedMixins($: Dollar, dirs: readonly string[]): Promise<Omit<MixinKind, 'generic-dev'>> {
+  const [javascript, tsconfig, tsDependency, hugo] = await Promise.all([
+    hasAnyFile($, dirs, ['package.json']),
+    hasAnyFile($, dirs, ['tsconfig.json']),
+    declaresTypescriptIn($, dirs),
+    hasAnyFile($, dirs, HUGO_CONFIG_FILES),
+  ])
+  return { javascript, typescript: tsconfig || tsDependency, hugo }
+}
+
+/** The mixins the directory's own `.claude-mixins` file names; none when it has no such file. */
+async function forcedMixins($: Dollar, dir: string): Promise<ReadonlySet<Mixin>> {
+  const text = await readSmallMarker($, `${dir}/${MIXINS_FILE}`)
+  return text === undefined ? new Set() : parseMixins(text)
+}
+
+async function detectNow($: Dollar, dir: string): Promise<Detection> {
   try {
     const copy = await $.vcs.detect({ path: dir })
     const dirs = copy !== null && copy.root !== dir ? [dir, copy.root] : [dir]
-    return { git: copy?.vcs === 'git', code: await hasCodeMarker($, dirs) }
+    const [forced, marked, mixins] = await Promise.allSettled([
+      forcedMixins($, dir),
+      hasCodeMarker($, dirs),
+      markedMixins($, dirs),
+    ])
+    if (forced.status === 'rejected') throw forced.reason
+    const code = forced.value.has('generic-dev') || (marked.status === 'fulfilled' ? marked.value : undefined)
+    if (code === undefined) throw marked.status === 'rejected' ? marked.reason : new Error('no answer')
+    const kind: ProjectKind = { git: copy?.vcs === 'git', code }
+    if (mixins.status === 'rejected') {
+      warn($, `could not tell which plugins apply in ${dir} (${reason(mixins.reason)}); offering every agent`)
+      return { kind, mixins: { ...everyMixin(true), 'generic-dev': code } }
+    }
+    const found = mixins.value
+    const has = (mixin: Exclude<Mixin, 'generic-dev'>): boolean => forced.value.has(mixin) || found[mixin]
+    return {
+      kind,
+      mixins: { 'generic-dev': code, javascript: has('javascript'), typescript: has('typescript'), hugo: has('hugo') },
+    }
   } catch (err) {
     warn($, `could not detect the project type of ${dir} (${reason(err)}); loading the instructions of every project type`)
-    return everyType(true)
+    return everything()
   }
 }
 
 /**
- * Detects a directory: git when `$.vcs.detect` finds a git working copy (a subdirectory and a worktree included);
- * code when a marker is in the directory or at the working copy's root. Any failure counts as every type, so an
- * error loads more instructions, never fewer. With `cache`, a directory is detected once until the cache is cleared;
- * `fresh` detects again regardless and keeps the new answer, for the events that must see the directory as it is now
- * (a sub-agent's start, a session's start, clear or compact).
+ * Detects a directory, project types and mixins at once. Git when `$.vcs.detect` finds a git working copy (a
+ * subdirectory and a worktree included); code when a marker is in the directory or at the working copy's root, or
+ * the directory's `.claude-mixins` names `generic-dev`; each other mixin by its markers there, or when
+ * `.claude-mixins` names it. Any failure counts as every type and every mixin, so an error loads more instructions
+ * and hides no agent. With `cache`, a directory is detected once until the cache is cleared; `fresh` detects again
+ * regardless and keeps the new answer, for the events that must see the directory as it is now (a sub-agent's
+ * start, a session's start, clear or compact).
  */
-export async function detect($: Dollar, dir: string, cache?: DetectCache, fresh = false): Promise<ProjectKind> {
+export async function detection($: Dollar, dir: string, cache?: DetectCache, fresh = false): Promise<Detection> {
   const known = fresh ? undefined : cache?.get(dir)
   if (known !== undefined) return known
-  const kind = detectNow($, dir)
-  cache?.set(dir, kind)
-  return kind
+  const found = detectNow($, dir)
+  cache?.set(dir, found)
+  return found
+}
+
+/** The project types of a directory (see `detection`). */
+export async function detect($: Dollar, dir: string, cache?: DetectCache, fresh = false): Promise<ProjectKind> {
+  return (await detection($, dir, cache, fresh)).kind
 }
 
 export const sameKind = (a: ProjectKind, b: ProjectKind): boolean => PROJECT_TYPE_NAMES.every(type => a[type] === b[type])

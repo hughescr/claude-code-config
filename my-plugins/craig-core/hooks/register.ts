@@ -1,6 +1,7 @@
 import type { EngineInterface, InstructionFile, Register } from 'claude-code'
 import {
   COMMON_FILE,
+  MIXIN_AGENT,
   type ProjectKind,
   RECOVERY,
   ROUTING_FILE,
@@ -8,6 +9,7 @@ import {
   contextFiles,
   everyType,
   isFallback,
+  mixinOfAgent,
   routeCallProblem,
   routingPathLine,
   startFiles,
@@ -17,6 +19,7 @@ import {
   debug,
   describeKind,
   detect,
+  detection,
   hasNativeCommon,
   instructionsDir,
   projectPart,
@@ -45,6 +48,8 @@ import {
  *   failed answer), and whenever the session root's project type changed (a `git init`, a new package.json). The
  *   start events detect afresh rather than trust the turn's cached answer.
  * - `tool.call` (Agent): denies a route agent called with `model`, or without `effort` on the CLI (cli/sdk-cli).
+ * - `agent.offer`: hides the agent types of a mixin plugin (generic-dev, javascript, typescript, hugo) where that
+ *   mixin does not apply in the session root; on any error it offers them.
  *
  * A hook that fails is skipped by the engine. Each `.catch` handler keeps what the hooks beneath it answered and adds
  * a short notice that names the files to read, so a failure never leaves a conversation without the instructions
@@ -192,6 +197,23 @@ export const register: Register = on => {
   }).catch(($, e, next) => {
     // A broken check must not block all delegation: the call goes on, and the failure is told.
     warnQuietly($, 'the route-and-effort check failed, so this Agent call was not checked')
+    return next(e)
+  })
+
+  // The mixin plugins load in every session; an agent type of one is offered only where that mixin applies, judged
+  // by the session root. An offer to resume an agent is never refused. Skills cannot be hidden this way.
+  on('agent.offer', { agent: MIXIN_AGENT }, async ($, e, next) => {
+    const mixin = mixinOfAgent(e.agent)
+    const offer = await next(e)
+    if (mixin === undefined || !offer.isOffered || e.agentId !== undefined) return offer
+    const root = await $.session.root()
+    const { mixins } = await detection($, root, state.cache)
+    if (mixins[mixin]) return offer
+    debug($, `agent.offer ${e.agent}: hidden, ${mixin} does not apply in ${root}`)
+    return { isOffered: false }
+  }).catch(($, e, next) => {
+    // Fail open: a broken check must not take agents away.
+    warnQuietly($, `could not tell whether ${e.agent} applies here, so it is offered`)
     return next(e)
   })
 

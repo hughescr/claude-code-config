@@ -57,8 +57,8 @@ export const PROJECT_FILE: Readonly<Record<Role, string>> = {
 export const PROJECT_FILE_LIMIT = 16384
 
 /**
- * Marker files of a code project, the list the launcher (`claude-smart.sh`) uses, each checked by name. `*.xcodeproj`
- * is a directory and is matched by suffix in a listing. Makefile is left out on purpose: prose projects have them.
+ * Marker files of a code project, each checked by name. `*.xcodeproj` is a directory and is matched by suffix in a
+ * listing. Makefile is left out on purpose: prose projects have them.
  */
 export const CODE_MARKER_FILES: readonly string[] = [
   'package.json',
@@ -73,6 +73,83 @@ export const CODE_MARKER_FILES: readonly string[] = [
   'bunfig.toml',
 ]
 export const CODE_MARKER_DIR_SUFFIX = '.xcodeproj'
+
+/**
+ * The mixin plugins of this marketplace, which load in every session; each applies only in its own kind of project.
+ * `generic-dev` applies in a code project (the same detection as `CODE.md`), `javascript` where `package.json` is,
+ * `typescript` where `tsconfig.json` is or `package.json` declares a `typescript` dependency, and `hugo` where a Hugo
+ * configuration is. Where a mixin does not apply, its agent types are not offered.
+ */
+export const MIXINS = ['generic-dev', 'javascript', 'typescript', 'hugo'] as const
+
+export type Mixin = (typeof MIXINS)[number]
+
+/** Which mixins apply in one directory. */
+export type MixinKind = Readonly<Record<Mixin, boolean>>
+
+/** Everything detection tells of one directory: its project types and the mixins that apply there. */
+export type Detection = { readonly kind: ProjectKind; readonly mixins: MixinKind }
+
+/** A Hugo project's configuration, any one of these. */
+export const HUGO_CONFIG_FILES: readonly string[] = [
+  'hugo.toml',
+  'hugo/hugo.toml',
+  'config/_default/hugo.toml',
+  'config/_default/config.toml',
+]
+
+/** The file in a session's directory that makes mixins apply there, whatever its markers say. */
+export const MIXINS_FILE = '.claude-mixins'
+
+/** The largest `.claude-mixins` or `package.json` read, in bytes; a larger one counts as unreadable, never read in part. */
+export const SMALL_FILE_LIMIT = 1_048_576
+
+/**
+ * The mixins a `.claude-mixins` file names: one name per line, `#` starts a comment, blanks around a name are
+ * dropped. A name that is not one of `MIXINS` is ignored.
+ */
+export const parseMixins = (text: string): ReadonlySet<Mixin> => {
+  const names = text.split(/\r?\n/u).map(line => line.replace(/#.*$/u, '').trim())
+  return new Set(MIXINS.filter(mixin => names.includes(mixin)))
+}
+
+/**
+ * True when a `package.json` text declares `typescript` in `dependencies` or `devDependencies` (any value but null
+ * or false, as `jq '.devDependencies.typescript // .dependencies.typescript'` reads it). Text that is not JSON
+ * declares nothing.
+ */
+export const declaresTypescript = (text: string): boolean => {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text.replace(/^\uFEFF/u, ''))
+  } catch {
+    return false
+  }
+  if (typeof parsed !== 'object' || parsed === null) return false
+  const record = parsed as Record<string, unknown>
+  return ['devDependencies', 'dependencies'].some(key => {
+    const deps = record[key]
+    if (typeof deps !== 'object' || deps === null) return false
+    const value = (deps as Record<string, unknown>)['typescript']
+    return value !== undefined && value !== null && value !== false
+  })
+}
+
+/** Every mixin set to one value. */
+export const everyMixin = (value: boolean): MixinKind =>
+  Object.fromEntries(MIXINS.map(mixin => [mixin, value])) as MixinKind
+
+/** What detection answers when it fails: every project type and every mixin, so an error hides and drops nothing. */
+export const everything = (): Detection => ({ kind: everyType(true), mixins: everyMixin(true) })
+
+/** The mixin whose plugin provides an agent type (`hugo:hugo-deployment` is hugo's); undefined for any other. */
+export const mixinOfAgent = (agent: string): Mixin | undefined => {
+  const plugin = agent.slice(0, Math.max(agent.indexOf(':'), 0))
+  return MIXINS.find(mixin => mixin === plugin)
+}
+
+/** The agent types `agent.offer` looks at: those of a mixin plugin. */
+export const MIXIN_AGENT = /^(?:generic-dev|javascript|typescript|hugo):/u
 
 /** One directory entry, as `$.fs.list` gives it (only the fields detection reads). */
 export type Entry = { readonly name: string; readonly kind: 'file' | 'dir' | 'other' }
