@@ -1,6 +1,6 @@
 ---
 name: hugo-testing
-description: This skill should be used when testing client-side JavaScript in Hugo projects — Bun's test runner, DOM mocking with happy-dom, and browser-dependent code such as theme toggles or scroll handlers.
+description: Use when testing a Hugo site's client-side JavaScript with Bun's test runner and happy-dom.
 ---
 
 # Testing Client-Side JavaScript in Hugo Projects

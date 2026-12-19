@@ -1,6 +1,6 @@
 ---
 name: hugo-deployment-aws
-description: This skill should be used when the user mentions "deploy", "deployment", "serverless", "cloudfront", "s3 bucket", "github actions", "ci/cd", "pipeline", "production", "staging", "aws deploy", "cache invalidation", "cdn", "release", "publish site", "go live", or any deployment-related commands. Provides comprehensive AWS deployment workflow using Serverless Framework, GitHub Actions CI/CD, and CloudFront CDN.
+description: Use when deploying or releasing a Hugo site to AWS through GitHub Actions, the Serverless Framework, S3 and CloudFront, including cache invalidation.
 ---
 
 # Hugo AWS Deployment Guide

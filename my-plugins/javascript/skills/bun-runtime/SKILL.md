@@ -1,6 +1,6 @@
 ---
 name: bun-runtime
-description: Use for any JavaScript/TypeScript package management, script execution, testing, or bundling task, or when the user's command uses npm/node/yarn/pnpm tooling instead of Bun. Provides Bun-first runtime standards - all npm/node commands should use Bun equivalents.
+description: Use for any JavaScript or TypeScript package, script, test or bundling task, and whenever a command would use npm, node, yarn or pnpm, to run it the Bun way.
 ---
 
 # JavaScript Runtime Standards

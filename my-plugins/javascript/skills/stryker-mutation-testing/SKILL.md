@@ -1,6 +1,6 @@
 ---
 name: stryker-mutation-testing
-description: Use for any mutation testing task on JavaScript/TypeScript code with Stryker - interpreting mutation scores and survived/NoCoverage mutants, writing disable comments, or managing the incremental cache. Provides comprehensive Stryker mutation testing patterns, disable comment syntax, and strategies for handling survived mutants and NoCoverage results.
+description: Use for Stryker mutation testing of JavaScript or TypeScript, such as mutation scores, survived and NoCoverage mutants, disable comments and the incremental cache.
 ---
 
 # Stryker Mutation Testing

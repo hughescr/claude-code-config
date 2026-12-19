@@ -1,6 +1,6 @@
 ---
 name: typescript-quality
-description: Use for TypeScript type-safety work - fixing type errors from tsc or tsrs, adding types or TSDoc, enabling strict mode, sourcing @types packages, or Oxlint/ast-grep lint errors and disable directives. Provides guidance on strict mode compliance, TSDoc documentation, and DefinitelyTyped packages.
+description: Use for TypeScript type-safety work, such as tsc or tsrs type errors, types and TSDoc, strict mode, @types packages, and Oxlint or ast-grep lint errors and disable directives.
 ---
 
 # TypeScript Quality Standards

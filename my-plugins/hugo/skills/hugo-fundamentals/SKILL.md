@@ -1,6 +1,6 @@
 ---
 name: hugo-fundamentals
-description: Use for general Hugo static site generator questions about project structure, configuration locations and syntax, CLI commands, module mounts, environment-aware configuration, or deprecated configuration features such as .Site.Author and author data in site parameters.
+description: Use for general Hugo questions about project structure, configuration files and syntax, CLI commands, module mounts, environments and deprecated settings such as .Site.Author.
 ---
 
 # Hugo Fundamentals
