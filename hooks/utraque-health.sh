@@ -86,7 +86,7 @@ Or install the launchd agent, which holds the socket, starts utraque on the firs
   deploy/install.sh --local-token-file ~/.utraque-token
   launchctl bootstrap gui/\$(id -u) ~/Library/LaunchAgents/com.hughescr.utraque.plist
 
-Or back out: restart with env -u ANTHROPIC_BASE_URL ~/.local/bin/claude for direct Anthropic routing. To disable utraque permanently, remove its export block from ~/.claude/claude-smart.sh, not settings.json. See ~/.claude/UTRAQUE-SETTINGS-DELTA.md."
+Or back out: restart with claude --settings '{\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\"}}' for direct Anthropic routing in one session (an exported or unset shell variable does not help: settings.json wins over it). To disable utraque permanently, remove the four utraque entries (ANTHROPIC_BASE_URL, CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY, _CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL, CLAUDE_CODE_MAX_CONTEXT_TOKENS) from the env block of ~/.claude/settings.json. See ~/.claude/UTRAQUE-SETTINGS-DELTA.md."
 fi
 
 # Reachable. Summarise using the documented /healthz field names. The identity

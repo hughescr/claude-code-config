@@ -39,4 +39,4 @@ Code navigation is handled via Claude Code's built-in LSP integration:
 
 ## Usage
 
-`claude-smart.sh` loads this plugin automatically in a code project: a directory holding any of `package.json`, `tsconfig.json`, `Cargo.toml`, `go.mod`, `Package.swift`, `*.xcodeproj`, `CMakeLists.txt`, `compile_commands.json`, `pyproject.toml`, `deno.json` or `bunfig.toml`. Elsewhere, add `generic-dev` to your `.claude-mixins` file or `CLAUDE_MIXINS` environment variable.
+`~/.claude/settings.json` enables this plugin in every session. It applies in a code project: the session's directory, or its repository root, holds any of `package.json`, `tsconfig.json`, `Cargo.toml`, `go.mod`, `Package.swift`, `*.xcodeproj`, `CMakeLists.txt`, `compile_commands.json`, `pyproject.toml`, `deno.json` or `bunfig.toml`. Elsewhere craig-core's hooks module hides its agents; its skill and its MCP server are there in every session. A `.claude-mixins` file in the session's directory with the line `generic-dev` makes that directory a code project, for these agents and for craig-core's code instructions; use it in a parent directory of real projects.

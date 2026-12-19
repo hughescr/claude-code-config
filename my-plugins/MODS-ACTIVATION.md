@@ -37,42 +37,37 @@ a restart. No `claude plugin update` is needed on this machine. The cache folder
 `~/.claude/plugins/cache/craigs-claude-plugins/git-guard/unknown` from the install is not what sessions load. After
 an edit, verify that the new behaviour is active with the probe and debug-file grep below.
 
-**typescript and hugo** are NOT marketplace-installed on this machine (`installed_plugins.json` has no
-`typescript@`/`hugo@craigs-claude-plugins`). `claude-smart.sh` adds
-`--plugin-dir ~/.claude/my-plugins/typescript` (project has `tsconfig.json`, or typescript in `package.json`) and
-`--plugin-dir ~/.claude/my-plugins/hugo` (project has a Hugo config) straight from this working tree. Two
-consequences:
+**typescript and hugo** are enabled the same way, with `generic-dev` and `javascript`: `enabledPlugins` in
+`~/.claude/settings.json` names `typescript@`, `hugo@`, `generic-dev@` and `javascript@craigs-claude-plugins`, and
+sessions read them from `~/.claude/my-plugins/<name>/`; no `claude plugin install` is needed for a directory
+marketplace. They load in every session, so each guard checks the project itself and lets a command through outside
+a TypeScript / Hugo project (the conditions are in each plugin's README; a `.claude-mixins` line naming the plugin in
+the session's directory counts). craig-core's module hides the four plugins' agent types where they do not apply.
 
-- A `--plugin-dir` folder is watched and hot-reloaded: **saving `hooks/hooks.json` takes effect in every running
-  `claude-smart.sh` session.**
-- The desktop app and a plain `claude` do not go through `claude-smart.sh`, so these guards are not loaded there at
-  all.
-
-typescript's `hooks/hooks.json` keeps the `SessionStart` hook (`ts-lsp-check.sh`) beside the `modules` key; hugo's is
-exactly `{"modules": ["./register.ts"]}`.
+typescript's `hooks/hooks.json` keeps the `SessionStart` hook (`ts-lsp-check.sh`, which exits at once outside a
+TypeScript project) beside the `modules` key; hugo's is exactly `{"modules": ["./register.ts"]}`.
 
 Refreshing hugo elsewhere:
 
-- `claude-smart.sh` sessions: nothing to install; they read the tree. Restart long-lived sessions.
+- Sessions on this machine: nothing to install; they read the tree. `/reload-plugins` or restart long-lived sessions.
 - hugo marketplace copies: `misc.rungie.com` and `erica-s-hughes` enable `hugo@craigs-claude-plugins` from GitHub
   (`hughescr/claude-code-config`). Push the cutover commit to that repo's default branch. Then, in each of the two
   repos, run `claude plugin marketplace update craigs-claude-plugins` and
   `claude plugin update hugo@craigs-claude-plugins`. The hugo `plugin.json` has no `version` field, so check that the
   update picks up the new commit.
-- If `claude plugin list` ever shows `typescript@` or `hugo@craigs-claude-plugins` installed locally, run
-  `claude plugin update <name>@craigs-claude-plugins` the same way.
 
 ## Verifying a guard live
 
-Start a NEW session with a debug file (`claude-smart.sh --debug-file $TMPDIR/gg.txt`, or
-`claude --debug-file ...`), confirm it shows the mods-probe notice, and ask it to run exactly:
+Start a NEW session with a debug file (`claude --debug-file $TMPDIR/gg.txt`), confirm it shows the mods-probe
+notice, and ask it to run exactly:
 
 - git-guard: `false && git clean -f --dry-run-NOT`. `--dry-run-NOT` is not the token `--dry-run` and not a short
   `-...n...` flag, so the clean rule sees `-f` with no dry run and denies; the expected reason is "git clean with a
   force flag permanently deletes untracked files. ...". It is safe even if the guard failed open: `false &&` stops
   the shell, and git rejects the unknown option before it deletes anything. Do not use `--dry-run` (that is the
   allowed form). Also check that `git status` runs (allowed), and repeat the probe from a subagent.
-- typescript: `false && tsc a.ts` and `false && tsrs a.ts` (both denied).
+- typescript (in a TypeScript project): `false && tsc a.ts` and `false && tsrs a.ts` (both denied; outside one, both
+  run).
 - hugo (in a Hugo project): `false && sls deploy` (denied).
 
 Then prove the MOD answered, not something else:
@@ -90,7 +85,8 @@ with the Write/Edit tool, never shell redirection.
 `~/.claude/my-plugins/craig-core/`. Its `hooks/hooks.json` names the module (`"modules": ["./register.ts"]`) beside
 two command hooks, both at a session's edges: the SessionStart fallback `inject-instructions.sh` and the SessionEnd
 `clean-session-env.sh`. No command hook runs on a regular event. The module also checks every Agent call's route and
-effort (a `tool.call` hook), in-process. The module reads the instruction files at use time; a change to `hooks/*.ts`
+effort (a `tool.call` hook) and hides the mixin plugins' agent types where they do not apply (an `agent.offer` hook),
+in-process; without mods every mixin agent is offered everywhere. The module reads the instruction files at use time; a change to `hooks/*.ts`
 needs `/reload-plugins` or a restart. `my-plugins/craig-core/README.md` says which file loads where.
 
 **Verifying it live.** Start a new session with a debug file, in a git repository with a `package.json` (for example
