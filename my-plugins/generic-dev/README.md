@@ -33,7 +33,7 @@ Code navigation is handled via Claude Code's built-in LSP integration:
 
 ## MCP Tools (via DevTools)
 
-- Symbol editing tools (`insert_before_symbol`, `insert_after_symbol`, `replace_symbol_body`, `rename_symbol`) are offered but not used: tracked files change only through Edit or Write
+- Symbol editing: `insert_before_symbol`, `insert_after_symbol`, `replace_symbol_body`, `rename_symbol`
 - Documentation: `resolve-library-id`, `query-docs`
 - Security: `get-github-advisory`, `get-package-advisories`, `search-github-advisories`
 

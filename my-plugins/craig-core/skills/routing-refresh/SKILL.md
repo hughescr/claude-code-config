@@ -58,7 +58,7 @@ Flag every point where the evidence contradicts Craig's request. Do not edit any
 
 ## 6. Apply
 
-- Delegate the edits to sub-agents per the ROUTING.md routing tables. Edit tracked files only with Edit or Write. Replace superseded facts; do not leave "previously" or "superseded" notes.
+- Delegate the edits to sub-agents per the ROUTING.md routing tables. Replace superseded facts; do not leave "previously" or "superseded" notes.
 - Run these checks and report their results:
   - `bash "${CLAUDE_SKILL_DIR}/../../tests/routes.test.sh"` (the route list against the agent files and ROUTING.md)
   - `claude plugin test "${CLAUDE_SKILL_DIR}/../.."` (the module, the route-and-effort check included)

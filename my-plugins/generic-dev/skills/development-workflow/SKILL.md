@@ -7,7 +7,7 @@ description: Use for language-agnostic code navigation with the LSP tools (defin
 
 ## Code Navigation
 
-When working with LSP-supported languages (TypeScript, JavaScript, Python, Go, Rust, Java, C++, etc.), prefer the built-in LSP tools for navigation. Modify tracked files with the Edit or Write tools.
+When working with LSP-supported languages (TypeScript, JavaScript, Python, Go, Rust, Java, C++, etc.), prefer the built-in LSP tools for navigation. For symbol-level changes, such as a rename across files, the DevTools symbol tools (`rename_symbol`, `replace_symbol_body`, `insert_before_symbol`, `insert_after_symbol`) are available.
 
 ### Built-in LSP Tools (Navigation)
 

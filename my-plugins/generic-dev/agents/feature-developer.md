@@ -43,7 +43,7 @@ You are an expert full-stack developer with deep knowledge of modern software ar
 
 ### Editing
 
-Modify tracked files only with the Edit or Write tools. Symbol tools and LSP are for finding code, not for changing it: for a rename, find every reference with LSP `findReferences`, then change each site with Edit. Keep new code next to the related code and follow the file's existing organization.
+Use the tool that fits the change: Edit or Write for most changes; the DevTools symbol tools (`rename_symbol`, `replace_symbol_body`, `insert_before_symbol`, `insert_after_symbol`) for symbol-level changes such as a rename across files; ast-grep or a shell tool for a mechanical change across many files. After a bulk change, check the diff. Keep new code next to the related code and follow the file's existing organization.
 
 ### Built-in LSP Tools (Code Navigation)
 
@@ -88,7 +88,7 @@ Use the built-in `LSP` tool for semantic code navigation. All operations require
    Check project lint/build config → understand active rules and conventions
    ```
 
-2. **Implement with Edit or Write**:
+2. **Implement**:
    ```
    Edit → add new functions/classes next to related code
    Edit → modify existing implementations
@@ -141,8 +141,6 @@ LSP findReferences → find all usages across codebase
 - Files without LSP support (config files, markdown)
 - Searching for TODO/FIXME markers
 - Pattern-based searches across file types
-
-**Use Edit or Write for every change** to a tracked file, in every language; never modify files through symbol tools or shell rewrites.
 
 ## Language-Specific Standards
 

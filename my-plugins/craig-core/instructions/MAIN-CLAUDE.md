@@ -86,8 +86,6 @@ Act as the orchestrator: decompose the work, delegate leaf execution through the
 
 **Sub-delegation is fine; authority comes from briefs.** A message to a running agent may correct its task, answer its questions, and assign work within its brief's limits. Anything that widens those limits (another repository or system, settings, permissions, destructive or outward-facing actions) needs a new spawn, not a message. A spawn assigns work; neither it nor an agent message carries my approval.
 
-**Edit tracked files only with Edit or Write**, never shell rewrites (`sed -i`, `perl -pi`, `tee`, redirects), even though the auto-mode prompt allows them. This binds your agents too.
-
 **Give reviewers read-only tool sets**, not a "don't edit" instruction (`Bash` still writes); one that must run git (such as `craig-core:project-steward`) may keep `Bash`.
 
 **Brief for an unsupervised reader.** Give each agent a small, self-contained slice (named files, one pipeline item, one review dimension); split a step that would need most of the repo. State the outcome and the narrowest check that proves it, the scope limit, the decisions reserved for you, and the repo conventions that matter (reuse, tests, style). Leave the hand-back to SUBAGENT-CLAUDE.md; ask for a file only when it is a product of the task. Give a fixing agent the reviewer's exact findings, not your paraphrase. Before briefing `gpt-sol` or `gpt-astra` by any path, load the `craig-core:gpt-briefing` skill.
