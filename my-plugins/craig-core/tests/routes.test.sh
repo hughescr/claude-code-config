@@ -146,7 +146,7 @@ if [ -z "${ROUTES_INNER:-}" ]; then
   broken "a routing row removed, its pairing row kept" \
     'grep -v "^| \`craig-core:haiku\` @ \`xhigh\` (also" "$P/instructions/ROUTING.md" >"$P/r" && mv "$P/r" "$P/instructions/ROUTING.md"'
   broken "a routing row for a route not in the list" \
-    'awk "{print} /^\| \`deepseek-v4-pro\` @ /{print \"| \`gpt-extra\` @ \`low\` | x |\"}" "$P/instructions/ROUTING.md" >"$P/r" && mv "$P/r" "$P/instructions/ROUTING.md"'
+    'awk "{print} /^\| \`deepseek-flash\` @ /{print \"| \`gpt-extra\` @ \`low\` | x |\"}" "$P/instructions/ROUTING.md" >"$P/r" && mv "$P/r" "$P/instructions/ROUTING.md"'
   broken "a local cross-family agent that is no route" \
     'printf -- "---\nname: gpt-example\nmodel: example\n---\nx\n" >"$A/gpt-example.md"'
   broken "a local route agent that pins effort" \

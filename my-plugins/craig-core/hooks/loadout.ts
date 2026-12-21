@@ -337,7 +337,6 @@ export const ROUTE_AGENTS: readonly string[] = [
   'gpt-luna',
   'gpt-terra',
   'deepseek-flash',
-  'deepseek-v4-pro',
 ]
 
 /** The Agent tool's arguments the route check reads; any of them may be absent or of another type at run time. */

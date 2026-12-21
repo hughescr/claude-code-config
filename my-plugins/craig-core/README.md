@@ -122,8 +122,8 @@ listed in every session.
 
 ## Route effort enforcement
 
-Each route agent (`craig-core:opus|sonnet|haiku|fable` here; `gpt-sol`, `gpt-astra`, `gpt-luna`, `gpt-terra`, `deepseek-flash`,
-`deepseek-v4-pro` in `~/.claude/agents/`) pins its model and no effort, so the caller picks the effort from the
+Each route agent (`craig-core:opus|sonnet|haiku|fable` here; `gpt-sol`, `gpt-astra`, `gpt-luna`, `gpt-terra`, `deepseek-flash`
+in `~/.claude/agents/`) pins its model and no effort, so the caller picks the effort from the
 ROUTING.md routing table. An Agent call without `effort` would silently inherit the parent session's effort.
 The module's `tool.call` hook (matcher `Agent`, in `hooks/register.ts`; the rule is `routeCallProblem` and the list
 `ROUTE_AGENTS` in `hooks/loadout.ts`) denies a route agent called without `effort` (absent, null or empty) only when
