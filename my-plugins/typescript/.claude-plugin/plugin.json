@@ -3,7 +3,7 @@
   "description": "TypeScript-specific development tools - type checking, strict mode, TSDoc, and a language server that follows the project's own TypeScript version",
   "lspServers": {
     "typescript": {
-      "command": "${CLAUDE_PLUGIN_ROOT}/bin/ts-lsp",
+      "command": "${CLAUDE_PLUGIN_ROOT}/scripts/ts-lsp",
       "extensionToLanguage": {
         ".ts": "typescript",
         ".tsx": "typescriptreact",

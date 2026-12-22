@@ -2,7 +2,7 @@
 # typescript: SessionStart check of the TypeScript language server choice.
 #
 # Outside a TypeScript project (see below) it exits at once, silent. Otherwise it
-# runs `bin/ts-lsp --explain` (the same resolution the launcher execs) and stays
+# runs `scripts/ts-lsp --explain` (the same resolution the launcher execs) and stays
 # silent when the server the project's package.json declares was found. When a fallback or no server
 # was chosen it prints one SessionStart JSON object: `systemMessage` shows the
 # text to the user in the terminal, and `additionalContext` gives Claude the same
@@ -57,7 +57,7 @@ if [ -z "$root" ]; then
   [ "$here" != "$0" ] || here=.
   root=$(cd "$here/.." 2>/dev/null && pwd) || exit 0
 fi
-launcher=$root/bin/ts-lsp
+launcher=$root/scripts/ts-lsp
 [ -f "$launcher" ] || exit 0
 
 out=$(sh "$launcher" --explain 2>/dev/null </dev/null) || exit 0

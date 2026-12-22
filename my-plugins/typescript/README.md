@@ -13,7 +13,7 @@ TypeScript-specific development tools for Claude Code.
 
 ## Language server that follows the project
 
-The plugin declares one LSP server for `.ts .tsx .mts .cts .js .jsx .mjs .cjs` (`lspServers` in `.claude-plugin/plugin.json`). Its `command` is `${CLAUDE_PLUGIN_ROOT}/bin/ts-lsp`, a POSIX sh launcher that picks the server that matches the project's TypeScript and execs it over stdio. Claude Code expands `${CLAUDE_PLUGIN_ROOT}` in an LSP server's `command`, `args`, `env` and `workspaceFolder` (plugins manifest reference, "Environment variables"). The `command` may contain no spaces unless it starts with `/`, which the expanded value does.
+The plugin declares one LSP server for `.ts .tsx .mts .cts .js .jsx .mjs .cjs` (`lspServers` in `.claude-plugin/plugin.json`). Its `command` is `${CLAUDE_PLUGIN_ROOT}/scripts/ts-lsp`, a POSIX sh launcher that picks the server that matches the project's TypeScript and execs it over stdio. The launcher is in `scripts/`, not `bin/`, because Claude.ai rejects a plugin that has a top-level `bin/` directory and skips the whole plugin when the marketplace syncs. Claude Code expands `${CLAUDE_PLUGIN_ROOT}` in an LSP server's `command`, `args`, `env` and `workspaceFolder` (plugins manifest reference, "Environment variables"). The `command` may contain no spaces unless it starts with `/`, which the expanded value does.
 
 This replaces the official `typescript-lsp` plugin, which hardcodes `typescript-language-server --stdio` and starts nothing when that binary is not installed.
 
@@ -41,7 +41,7 @@ TypeScript 7 (the Go-native compiler) ships its language server in `tsc` itself:
 `ts-lsp --explain` prints what the launcher would run, without exec:
 
 ```sh
-sh ~/.claude/my-plugins/typescript/bin/ts-lsp --explain [--workspace DIR]
+sh ~/.claude/my-plugins/typescript/scripts/ts-lsp --explain [--workspace DIR]
 # kind=tsc7-path  matched=no  want=classic  workspace=...  command=...  reason=...  hint=...
 ```
 

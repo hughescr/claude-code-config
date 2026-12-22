@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tests for bin/ts-lsp (the TypeScript language-server launcher), the
+# Tests for scripts/ts-lsp (the TypeScript language-server launcher), the
 # SessionStart check hooks/ts-lsp-check.sh, and their wiring in plugin.json and
 # hooks.json. POSIX sh: run it as `sh tests/ts-lsp.test.sh` or `bash tests/ts-lsp.test.sh`.
 #
@@ -27,7 +27,7 @@ set -u
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 PLUGIN=$(cd "$HERE/.." && pwd)
-LAUNCHER=${TS_LSP_LAUNCHER:-$PLUGIN/bin/ts-lsp}
+LAUNCHER=${TS_LSP_LAUNCHER:-$PLUGIN/scripts/ts-lsp}
 HOOK=${TS_LSP_HOOK:-$PLUGIN/hooks/ts-lsp-check.sh}
 
 # Nothing of the caller's environment may steer the launcher or the shells.
@@ -99,13 +99,13 @@ unset IFS
 set +f
 [ "$HAVE_JQ" = 0 ] || ln -s "$(command -v jq)" "$FIX/jqbin/jq"
 
-# The hook finds the launcher at $CLAUDE_PLUGIN_ROOT/bin/ts-lsp: the plugin
+# The hook finds the launcher at $CLAUDE_PLUGIN_ROOT/scripts/ts-lsp: the plugin
 # itself, or a root that points at the alternate launcher.
 HOOKROOT=$PLUGIN
 if [ -n "${TS_LSP_LAUNCHER:-}" ]; then
   HOOKROOT=$FIX/hookroot
-  mkdir -p "$HOOKROOT/bin"
-  ln -s "$LAUNCHER" "$HOOKROOT/bin/ts-lsp"
+  mkdir -p "$HOOKROOT/scripts"
+  ln -s "$LAUNCHER" "$HOOKROOT/scripts/ts-lsp"
 fi
 
 # ---- fixtures ---------------------------------------------------------------
@@ -160,9 +160,9 @@ decl_ts() { add_pkg "$1" "{\"name\":\"x\",\"devDependencies\":{\"typescript\":\"
 nw() { d=$W/$1; mkd "$d"; }
 
 build_fixtures() {
-  mkd "$FIX/brokenroot/bin"
-  mkd "$FIX/spyroot/bin"
-  wf "$FIX/spyroot/bin/ts-lsp" "#!/bin/sh${nl}: >\"$FIX/spy-ran\"${nl}echo matched=no${nl}echo kind=none${nl}"
+  mkd "$FIX/brokenroot/scripts"
+  mkd "$FIX/spyroot/scripts"
+  wf "$FIX/spyroot/scripts/ts-lsp" "#!/bin/sh${nl}: >\"$FIX/spy-ran\"${nl}echo matched=no${nl}echo kind=none${nl}"
   mkstub "$FIX/g_tsc7/tsc" 7.0.2
   mkstub "$FIX/g_tsc5/tsc" 5.9.3
   mkstub "$FIX/g_tsgo/tsgo" 7.0.0-dev.20260707.2
@@ -944,10 +944,10 @@ cd "$FIX" || exit 1
 # the hook must never fail the session
 run_hook "$W/hook_tsconfig" "$PB" "$FIX/no-such-plugin-root"
 eq "hook: missing launcher -> silent exit 0" "$hrc$HO" "0"
-printf '#!/bin/sh\nexit 1\n' >"$FIX/brokenroot/bin/ts-lsp"
+printf '#!/bin/sh\nexit 1\n' >"$FIX/brokenroot/scripts/ts-lsp"
 run_hook "$W/hook_tsconfig" "$PB" "$FIX/brokenroot"
 eq "hook: launcher failing -> silent exit 0" "$hrc$HO" "0"
-printf '#!/bin/sh\necho garbage\nexit 0\n' >"$FIX/brokenroot/bin/ts-lsp"
+printf '#!/bin/sh\necho garbage\nexit 0\n' >"$FIX/brokenroot/scripts/ts-lsp"
 run_hook "$W/hook_tsconfig" "$PB" "$FIX/brokenroot"
 eq "hook: launcher printing garbage -> silent exit 0" "$hrc$HO" "0"
 cd "$FIX" || exit 1
@@ -957,13 +957,14 @@ eq "hook: empty stdin and a workspace with nothing -> exit 0" "$?" 0
 # ---- wiring -------------------------------------------------------------------
 
 echo "=== wiring ==="
-if [ -x "$LAUNCHER" ]; then ok "bin/ts-lsp is executable"; else bad "bin/ts-lsp is executable"; fi
+if [ -x "$LAUNCHER" ]; then ok "scripts/ts-lsp is executable"; else bad "scripts/ts-lsp is executable"; fi
 if [ -f "$HOOK" ]; then ok "hooks/ts-lsp-check.sh exists"; else bad "hooks/ts-lsp-check.sh exists"; fi
+if [ ! -e "$PLUGIN/bin" ]; then ok "no top-level bin/ directory"; else bad "no top-level bin/ directory"; fi
 # The single-quoted ${CLAUDE_PLUGIN_ROOT} in the jq programs is literal on purpose.
 # shellcheck disable=SC2016
 if [ "$HAVE_JQ" = 1 ]; then
   eq "plugin.json: LSP command is the launcher" \
-    "$(jq -r '.lspServers.typescript.command' "$PLUGIN/.claude-plugin/plugin.json")" '${CLAUDE_PLUGIN_ROOT}/bin/ts-lsp'
+    "$(jq -r '.lspServers.typescript.command' "$PLUGIN/.claude-plugin/plugin.json")" '${CLAUDE_PLUGIN_ROOT}/scripts/ts-lsp'
   eq "plugin.json: LSP command starts with / after expansion (no spaces allowed otherwise)" \
     "$(jq -r '.lspServers.typescript.command | startswith("${CLAUDE_PLUGIN_ROOT}/")' "$PLUGIN/.claude-plugin/plugin.json")" true
   eq "plugin.json: ts, tsx, js, jsx, mts, cts, mjs, cjs mapped" \
