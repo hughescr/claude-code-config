@@ -31,7 +31,7 @@ zellij attach --create-background cc-myapp-test -- bash -c 'cd /path/to/myapp &&
 - Name it `cc-<project>-<job>`, and tell Craig the name: `zellij watch NAME` to look, `zellij attach NAME` to type.
 - `Session already exists` (exit 1) means that your command did **not** run. Look at that session, then choose another name or delete your old one.
 - Aliases do not apply, and there is no `--cwd`: use `cd` inside `bash -c`.
-- An unattached pane is 50 columns wide. For wide line-by-line output put `stty cols 160;` first inside `bash -c`. Do not do that for full-screen programs.
+- An unattached pane is 50 columns wide, and Zellij has no option to change that. A longer progress bar piles up instead of redrawing until Craig attaches; exit status and waiting are not affected. Do not set a width with `stty`: Zellij still wraps at 50.
 - A second job gets its own session, not a second pane.
 
 ## Wait

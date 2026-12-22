@@ -24,7 +24,8 @@ A session created in the Bash sandbox uses another socket directory (it follows 
 - A mistyped command has `exited: true`, status 2 and `Command not found` on the screen.
 - `send-keys`, `write-chars`, `paste`, `dump-screen`, `close-pane` and `watch-pane` return 0 for a pane that does not exist. An unknown key name returns 2.
 - Closing the last pane ends the session and removes it from the list. `--close-on-exit` does this as soon as the command exits, and the output is lost.
-- An unattached session is 50 columns by 50 rows, less the bars; a second pane halves the width. After somebody attaches, the session keeps the size of their window.
+- `attach --create-background` gives 50 columns by 50 rows, less the bars; a second pane halves the width. After somebody attaches, the session keeps the size of their window. No option, variable or layout changes the 50: a layout pane with a larger fixed `size` makes the session fail to start, although `zellij` returns 0.
+- A progress bar redraws by returning to the start of the row. If its line is longer than the pane, that is the last wrapped row, so every update adds rows. A wider window later joins those rows into one long line and does not repair them. `stty cols` changes only what the program is told, not where Zellij wraps.
 - `dump-screen` joins lines that wrapped.
 
 ## A session with several panes
