@@ -48,7 +48,7 @@ When modifying a function in a file:
 5. LSP findReferences     → Verify changes didn't break callers
 ```
 
-For code shape rather than names, `ast-grep run -p '<pattern>' -l <lang> <path>` searches and previews matches; apply the changes with Edit.
+For code shape rather than names, `ast-grep run -p '<pattern>' -l <lang> <path>` searches, previews and can rewrite matches.
 
 ## Quality Workflow
 

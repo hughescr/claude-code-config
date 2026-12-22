@@ -1,6 +1,6 @@
 ---
 name: routing-refresh
-description: Update Craig's model-routing rules when Anthropic, OpenAI, or DeepSeek ship or reprice models. Gathers benchmark, price, and effort evidence, then proposes edits to the routing and pairing tables in ROUTING.md and ~/.codex/AGENTS.md, the route agent files, the hook's route list, and EVIDENCE.md, and applies them after approval.
+description: Update Craig's model-routing rules when Anthropic, OpenAI, or DeepSeek ship or reprice models. Gathers benchmark, price, and effort evidence, then proposes edits to the routing and pairing tables in ROUTING.md and ~/.codex/AGENTS.md, the route agent files, the hook's route list, and EVIDENCE.md, and applies them after approval. Also checks memory notes and general-knowledge skills for content that is out of date.
 disable-model-invocation: true
 argument-hint: "[model names and/or URLs describing them]"
 ---
@@ -67,6 +67,14 @@ Flag every point where the evidence contradicts Craig's request. Do not edit any
 - Sweep for old-model pins: search the instruction files, agent files, skills, and docs for retired model names and IDs, and prefer floating aliases.
 - Do not commit unless Craig asks.
 
-## 7. Report
+## 7. Memory notes and skills
+
+New models are also the time to find notes and skills that have gone out of date. Do these checks even if the routes stay the same. Show Craig the proposed changes and wait for approval before you edit.
+
+- **Memory notes** (`~/.claude/projects/*/memory/`, not under git): find notes that describe finished work as pending, name retired models, or repeat or contradict a global instruction. Check each claim against its project first. Propose corrections and deletions as a list, and make a backup archive before you apply them.
+- **Skills that teach general knowledge** (a language, tool or framework): for each one used since the last refresh, choose two or three tasks from past sessions. Tell Craig the number of runs before you start, because they use subscription quota. Use disposable copies of the inputs, leave out secrets, and simulate external actions. Run each task on the new default model with and without just that skill (skill-creator does this), keep everything else the same, and grade both results against the same requirements. Propose to delete a skill only if it made no difference. List unused skills separately.
+- **Skills that hold Craig's own preferences or procedures**: do not test them for deletion. Check only that their facts are still true.
+
+## 8. Report
 
 State what changed, what was verified, and what is unverified (for example efforts never observed in the proxy log, or missing long-context scores). For each unverified item, say whether it needs Craig's action.
