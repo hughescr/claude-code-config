@@ -1,21 +1,22 @@
 import type { EngineInterface, Register } from 'claude-code'
-import { hugoGuard } from './guard'
+import { findDeploy, HUGO_REASON, UNKNOWN_DIR_REASON } from './guard'
 import {
-  changesDirectory,
   HUGO_CONFIG_FILES,
   MIXIN,
   MIXINS_FILE,
+  namesHome,
   namesMixin,
+  placeDirs,
   projectDirs,
   SMALL_FILE_LIMIT,
 } from './project'
 
-// The plugin loads in every session; the guard applies only in a Hugo project: a Hugo configuration
-// (`HUGO_CONFIG_FILES`) in the command's directory, the session root or the repository root of either, or a
-// `.claude-mixins` naming `hugo` in the command's directory or the session root. A command that may change directory
-// (`changesDirectory`) is always judged. The check runs only for a command the guard would deny, in-process ($.fs,
-// $.vcs; no process), once per directory pair per main-loop turn. Any error in it, an oversized file included, means
-// the guard applies.
+// The plugin loads in every session, and `bun run deploy` is an ordinary command elsewhere, so the guard applies only in
+// a Hugo project: a Hugo configuration (`HUGO_CONFIG_FILES`) in the command's directory, the session root, any directory
+// that the command names (`cd`, `--cwd`, the script's own path) or the repository root of any of these, or a
+// `.claude-mixins` naming `hugo` in one of them other than a repository root. A named directory that cannot be read from
+// the text is denied. The check runs only for a command that runs a deploy script, in-process ($.fs, $.vcs; no process), once per set
+// of directories per main-loop turn. Any error in it, an oversized file included, means the guard applies.
 
 /** The size of a fixed name that is there and is not a directory; undefined when there is none. */
 async function fileSize($: EngineInterface, path: string): Promise<number | undefined> {
@@ -38,15 +39,15 @@ async function isHugoDir($: EngineInterface, dir: string, mayForce: boolean): Pr
 }
 
 /** Rejects when it cannot tell. */
-async function isHugoProject($: EngineInterface, cwd: string, root: string): Promise<boolean> {
-  const copies = await Promise.all([cwd, ...(root === cwd ? [] : [root])].map(path => $.vcs.detect({ path })))
-  const dirs = projectDirs(cwd, root, copies.map(copy => copy?.root))
-  const answers = await Promise.all(dirs.map(dir => isHugoDir($, dir, dir === cwd || dir === root)))
+async function isHugoProject($: EngineInterface, named: readonly string[]): Promise<boolean> {
+  const copies = await Promise.all(named.map(path => $.vcs.detect({ path })))
+  const dirs = projectDirs(named, copies.map(copy => copy?.root))
+  const answers = await Promise.all(dirs.map(dir => isHugoDir($, dir, named.includes(dir))))
   return answers.some(Boolean)
 }
 
 export const register: Register = on => {
-  /** The answers of the current main-loop turn, by command directory and session root. */
+  /** The answers of the current main-loop turn, by the directories looked in. */
   const cache = new Map<string, Promise<boolean>>()
 
   on('turn.start', (_$, e, next) => {
@@ -55,27 +56,28 @@ export const register: Register = on => {
   })
 
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
-    const reason = hugoGuard(e.command)
-    if (reason === undefined) return next(e)
-    if (typeof e.command === 'string' && changesDirectory(e.command)) return { deny: reason }
-    let applies = true
+    const places = findDeploy(e.command)
+    if (places === undefined) return next(e)
+    let reason: string | undefined = HUGO_REASON
     try {
       const [cwd, root] = await Promise.all([$.session.cwd(), $.session.root()])
-      const key = `${cwd}\0${root}`
+      const home = places.some(namesHome) ? await $.env.get('HOME') : undefined
+      const dirs = placeDirs(places, cwd, home)
+      const named = [...new Set([cwd, root, ...(dirs ?? [])])]
+      const key = named.join('\0')
       let answer = cache.get(key)
       if (answer === undefined) {
-        answer = isHugoProject($, cwd, root)
+        answer = isHugoProject($, named)
         cache.set(key, answer)
       }
-      applies = await answer
+      if (!(await answer)) reason = dirs === undefined ? UNKNOWN_DIR_REASON : undefined
     } catch {
       // Cannot tell: the guard applies.
     }
-    return applies ? { deny: reason } : next(e)
+    return reason === undefined ? next(e) : { deny: reason }
   }).catch(($, e, next) => {
     // The hook threw: the guard applies.
     if (next.called) return next(e)
-    const reason = hugoGuard(e.command)
-    return reason === undefined ? next(e) : { deny: reason }
+    return findDeploy(e.command) === undefined ? next(e) : { deny: HUGO_REASON }
   })
 }

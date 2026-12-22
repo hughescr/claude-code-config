@@ -68,7 +68,7 @@ notice, and ask it to run exactly:
   allowed form). Also check that `git status` runs (allowed), and repeat the probe from a subagent.
 - typescript (in a TypeScript project): `false && tsc a.ts` and `false && tsrs a.ts` (both denied; outside one, both
   run).
-- hugo (in a Hugo project): `false && sls deploy` (denied).
+- hugo (in a Hugo project): `false && bun run deploy` (denied).
 
 Then prove the MOD answered, not something else:
 

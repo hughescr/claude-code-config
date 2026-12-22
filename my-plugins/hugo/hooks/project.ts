@@ -1,4 +1,4 @@
-// Pure helpers for telling a Hugo project, which the serverless-deploy guard applies in. No imports: the plugin's
+// Pure helpers for telling a Hugo project, which the deploy guard applies in. No imports: the plugin's
 // tests exercise them directly. The plugin loads in every session, so the guard checks the project itself;
 // craig-core's detection uses the same conditions.
 
@@ -23,20 +23,40 @@ export const SMALL_FILE_LIMIT = 1_048_576
 export const namesMixin = (text: string, name: string): boolean =>
   text.split(/\r?\n/u).some(line => line.replace(/#.*$/u, '').trim() === name)
 
-/**
- * The directories to look in, without repeats: the command's, the session root, and the repository root of each.
- */
-export const projectDirs = (cwd: string, root: string, repoRoots: readonly (string | undefined)[]): string[] => [
-  ...new Set([cwd, root, ...repoRoots.filter((dir): dir is string => dir !== undefined)]),
+/** The directories to look in, without repeats: `dirs`, and the repository root of each. */
+export const projectDirs = (dirs: readonly string[], repoRoots: readonly (string | undefined)[]): string[] => [
+  ...new Set([...dirs, ...repoRoots.filter((dir): dir is string => dir !== undefined)]),
 ]
 
+/** `path` seen from the absolute directory `base`, with `.` and `..` taken out. */
+export const resolvePath = (base: string, path: string): string => {
+  const parts: string[] = []
+  for (const part of (path.startsWith('/') ? path : `${base}/${path}`).split('/')) {
+    if (part === '..') parts.pop()
+    else if (part !== '' && part !== '.') parts.push(part)
+  }
+  return `/${parts.join('/')}`
+}
+
+/** True when a path starts with the home directory, in any of the shell's spellings. */
+export const namesHome = (path: string): boolean => /^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/u.test(path)
+
+/** More directories than this cannot be told apart from a mistake in reading the command. */
+const MAX_DIRS = 64
+
 /**
- * True when a command may run somewhere other than the session's directory, judged by a short, conservative list:
- * the word `cd` or `pushd` anywhere, whatever precedes it (a quote, a parenthesis, `sh -c "cd ...`), unless it is part
- * of a longer word, path or flag; or a directory flag (`-C`, `--cwd`, `--prefix`, `--dir`, `--chdir`, `--project`,
- * `--filter`, `-F`) anywhere. A false hit such as `echo cd` only means the command is judged. The command's text is
- * not parsed for the target; such a command is always judged.
+ * The absolute directories in which a command that names `places` may run, or undefined when they cannot be told from
+ * the text (a variable, a substitution, a glob, `~user`). Which `cd` applies where is not worked out: each place is
+ * taken from `cwd` and from every place before it.
  */
-export const changesDirectory = (command: string): boolean =>
-  /(?<![\w./-])(?:cd|pushd)(?![\w./-])/u.test(command) ||
-  /(?:^|\s)(?:-C|--cwd|--prefix|--dir|--chdir|--project|--filter|-F)(?:[\s=]|$)/u.test(command)
+export const placeDirs = (places: readonly string[], cwd: string, home: string | undefined): string[] | undefined => {
+  const dirs = new Set([cwd])
+  for (const place of places) {
+    if (namesHome(place) && home === undefined) return undefined
+    const path = namesHome(place) ? place.replace(/^(?:~|\$HOME|\$\{HOME\})/u, () => home ?? '') : place
+    if (/^~|[$*?[{]/u.test(path)) return undefined
+    for (const dir of [...dirs]) dirs.add(resolvePath(dir, path))
+    if (dirs.size > MAX_DIRS) return undefined
+  }
+  return [...dirs]
+}

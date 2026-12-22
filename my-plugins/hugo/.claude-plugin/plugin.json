@@ -1,4 +1,4 @@
 {
   "name": "hugo",
-  "description": "Hugo static site development plugin with agents for template development, content management, asset pipeline, and AWS deployment"
+  "description": "Craig's Hugo sites: a skill that sends agents to each site's own conventions, build and preview commands, and a guard against deploying from this machine"
 }

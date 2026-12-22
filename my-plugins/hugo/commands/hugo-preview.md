@@ -15,13 +15,14 @@ Start the Hugo development server with optimal flags for local development and p
 
    ```bash
    # Check for config files in current directory
-   ls hugo.toml config.toml 2>/dev/null
+   ls hugo.toml config.toml config/_default/config.toml config/_default/hugo.toml 2>/dev/null
 
    # Check for config files in hugo/ subdirectory
    ls hugo/hugo.toml hugo/config.toml 2>/dev/null
    ```
 
    - If `hugo.toml` or `config.toml` exists in current directory: use root config (no -s flag needed)
+   - If `config/_default/config.toml` or `config/_default/hugo.toml` exists: treat it as a root config, and run Hugo from the repository root without `-s`
    - If config exists in `hugo/` subdirectory: use nested config (add `-s hugo` flag)
    - If no config found: inform user that no Hugo configuration was detected
 

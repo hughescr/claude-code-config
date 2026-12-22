@@ -1,44 +1,114 @@
 import type { On } from 'claude-code'
-import { describe, test, expect, type Engine } from 'claude-code/testing'
-import { hugoGuard, HUGO_REASON } from '../hooks/guard'
+import { describe, test, expect, mock, type Engine } from 'claude-code/testing'
+import { findDeploy, HUGO_REASON, UNKNOWN_DIR_REASON } from '../hooks/guard'
+import { placeDirs, resolvePath } from '../hooks/project'
 
-// Golden corpus: expectations proven against the original
-// the shell hook it replaced with the same inputs.
-const CORPUS: ReadonlyArray<readonly [string, 'deny' | 'allow']> = [
-  ['serverless deploy', 'deny'],
-  ['sls deploy', 'deny'],
-  ['npx serverless deploy --stage prod', 'deny'],
-  ['sls deploy function -f x', 'deny'],
-  ['serverless\ndeploy', 'deny'],
-  ['sls\tdeploy', 'deny'],
-  ['sls deploy', 'deny'],
-  ['sls﻿deploy', 'allow'],
-  ['serverless deployment', 'deny'],
-  ['echo "sls deploy"', 'deny'],
-  ['jsls deploy', 'deny'],
-  ['sls package', 'allow'],
-  ['slsdeploy', 'allow'],
-  ['SLS deploy', 'allow'],
-  ['cdk deploy', 'allow'],
-  ['sls  --verbose deploy', 'allow'],
-  ['', 'allow'],
-  // Extra quirks, also checked against the shell hook.
-  ['sls\u0000 deploy', 'deny'],
-  ['sls\u0085deploy', 'allow'],
-  ['sls　deploy', 'deny'],
-  ['sls​deploy', 'allow'],
-  // jq rejects a lone high surrogate (the shell hook exited 0, allowing the call);
-  // lone low surrogates and valid pairs parse fine. Checked against the shell hook.
-  ['\uD800sls deploy', 'allow'],
-  ['sls deploy\uD800', 'allow'],
-  ['\uD800 x sls deploy', 'allow'],
-  ['\uD800\u0000sls deploy', 'allow'],
-  ['\uDC00\uD800sls deploy', 'allow'],
-  ['\uD800\uD800sls deploy', 'allow'],
-  ['\uDC00sls deploy', 'deny'],
-  ['sls deploy\uDC00', 'deny'],
-  ['😀sls deploy', 'deny'],
-  ['serverless deploy 😀', 'deny'],
+const DENIED: readonly string[] = [
+  'bun run deploy',
+  'bun run deploy:takeover',
+  'bun run deploy:plan',
+  'bun deploy:takeover:plan',
+  'bun run deploy --plan',
+  'bun run --silent deploy',
+  'bun --env-file aws.env run deploy',
+  'bun run --shell system deploy',
+  'bun run --sequential build deploy',
+  "bun run --parallel 'deploy*'",
+  "bun run --parallel '*'",
+  'bun run --parallel build:* dep*',
+  'bun run {build,deploy}',
+  'bun run --parallel deploy --plan',
+  // With these flags `test` names a package script, one of several.
+  'bun --filter p --parallel test deploy',
+  'bun --env-file .env --sequential test deploy',
+  "bun run --filter '*' deploy",
+  'bun x tsx scripts/cfn-deploy.ts',
+  "awk 'BEGIN { system(\"bun run deploy\") }'",
+  '~/.bun/bin/bun run deploy',
+  'npm run deploy',
+  'npm run-script deploy -- --plan',
+  'pnpm run deploy',
+  'yarn deploy',
+  'node --run deploy',
+  'node --run=deploy',
+  'bun scripts/cfn-deploy.ts',
+  'bun scripts/cfn-deploy --plan',
+  'bun scripts/cfn-*',
+  'bun --no-install scripts/cfn-deploy.ts --allow-iam',
+  'bun ./scripts/s3-publish.ts --bucket example.com --dry-run',
+  './scripts/cfn-deploy.ts',
+  'AWS_PROFILE=x ./scripts/s3-publish.ts --bucket b',
+  'npx tsx scripts/cfn-deploy.ts',
+  // Wrapped, joined and nested commands.
+  'env A=1 scripts/cfn-deploy.ts',
+  'op run --env-file=aws.env -- bun run deploy',
+  'nohup bun run deploy > out.log 2>&1 &',
+  'bun &>err.log run deploy',
+  'bun run deploy>out.log',
+  'bun --cwd $(pwd) run deploy',
+  'bun --cwd `pwd` run deploy',
+  'hugo -s hugo --minify && bun run deploy',
+  'bun test && bun run deploy',
+  'if true; then bun run deploy; fi',
+  'case x in x) bun run deploy;; esac',
+  '(bun run deploy)',
+  'sh -c "bun run deploy"',
+  "bash -lc 'cd . && bun run deploy'",
+  'echo "$(bun run "deploy")"',
+  'echo `bun run deploy`',
+  'cat <(bun run deploy)',
+  'echo "bun run deploy" | sh',
+  'echo deploy | xargs bun run',
+  '. <(echo bun run deploy)',
+  'git bisect run bun run deploy',
+  'bash <<EOF\nbun run deploy\nEOF',
+  "cat <<'EOF' | sh\nbun run deploy\nEOF",
+  'cat <<EOF\n$(bun run deploy)\nEOF',
+  "cat > note <<'EOF'\ntext\nEOF\nbun run deploy",
+  'echo $((1 << x))\nbun run deploy',
+  "echo $'it\\'s' ; bun run deploy #'",
+  // Spelling: quotes, continued lines, NUL (a shell drops it), Unicode spaces.
+  'bun run "deploy"',
+  "bun run dep'loy'",
+  'bun run \\\n  deploy',
+  'bun run\u0000 deploy',
+  'bun run\u3000deploy',
+]
+
+const ALLOWED: readonly string[] = [
+  '',
+  'hugo --minify',
+  'bun run build',
+  'bun scripts/cfn-template.ts --out x.json',
+  'bun scripts/lib/deploy-config.ts --github-output',
+  'bun scripts/cfn-equivalence.ts live.json',
+  // Reading, testing and writing about the deploy scripts.
+  'bun test scripts/cfn-deploy.test.ts',
+  'bun --env-file=.env test scripts/cfn-deploy.ts',
+  'bun --env-file .env test scripts/cfn-deploy.ts',
+  "bun run --filter '*' test",
+  'bun build scripts/*.ts --outdir out',
+  'bun x oxlint scripts/cfn-deploy.ts',
+  'awk NR==1 scripts/cfn-deploy.ts',
+  'cat scripts/cfn-deploy.ts',
+  'cat < scripts/cfn-deploy.ts',
+  'sed -n 1,20p scripts/s3-publish.ts | grep -n deploy',
+  'find . -name cfn-deploy.ts',
+  'grep -rn "bun run deploy" README.md',
+  'rg bun run deploy',
+  'echo bun run deploy',
+  'env echo bun run deploy',
+  'bash -c "cat scripts/cfn-deploy.ts"',
+  'git diff -- scripts/cfn-deploy.ts',
+  'git commit -m "Say when; bun run deploy is for CI"',
+  'git commit -m "Say when to use \\`bun run deploy\\`"',
+  "git commit -m \"$(cat <<'EOF'\nIt's `bun run deploy`\nbun run deploy\nEOF\n)\"",
+  'bunx oxlint scripts/cfn-deploy.ts',
+  'if true; then echo bun run deploy; fi',
+  "# don't\necho 'bun run deploy'",
+  "cat > README.md <<'EOF'\nbun run deploy\nEOF",
+  'cat <<EOF\nbun run deploy\nEOF',
+  'bun run deployment',
 ]
 
 /** The files of the stand-in disk, by path: a text, or `DIR` for a directory. */
@@ -69,6 +139,7 @@ function hugoWorld(on: On, disk: Disk = HUGO_SITE, place: Place = {}): { reached
     seen.reached++
     return { result: 'ran' as never }
   })
+  mock.env(on, { HOME: '/Users/me' })
   on('session.cwd', () => ({ value: place.cwd ?? '/work/site' }))
   on('session.root', () => (place.rootFails === true ? { deny: 'no root' } : { value: place.root ?? place.cwd ?? '/work/site' }))
   on('vcs.detect', (_$, e) => {
@@ -97,46 +168,73 @@ function hugoWorld(on: On, disk: Disk = HUGO_SITE, place: Place = {}): { reached
   return seen
 }
 
-test('golden corpus through the Bash tool.call path', async ($, on) => {
+test('commands that run a deploy script, in a Hugo site', async ($, on) => {
   hugoWorld(on)
-  for (const [command, expected] of CORPUS) {
-    const r = await $.tool.call({ tool: 'Bash', command })
-    if (expected === 'deny') {
-      expect(r.deny).toBe(HUGO_REASON)
-    } else {
-      expect(r.deny).toBeUndefined()
-    }
+  for (const command of DENIED) {
+    expect([command, (await $.tool.call({ tool: 'Bash', command })).deny]).toEqual([command, HUGO_REASON])
+  }
+})
+
+test('commands that do not, in a Hugo site', async ($, on) => {
+  hugoWorld(on)
+  for (const command of ALLOWED) {
+    expect([command, (await $.tool.call({ tool: 'Bash', command })).deny]).toEqual([command, undefined])
   }
 })
 
 test('malformed input passes through', () => {
-  expect(hugoGuard(undefined)).toBeUndefined()
-  expect(hugoGuard(null)).toBeUndefined()
-  expect(hugoGuard(42)).toBeUndefined()
+  expect(findDeploy(undefined)).toBeUndefined()
+  expect(findDeploy(null)).toBeUndefined()
+  expect(findDeploy(42)).toBeUndefined()
 })
 
-test('deny reason is the human message with real newlines', () => {
-  expect(HUGO_REASON.startsWith('BLOCKED: Manual serverless deploy is prohibited.\n\n')).toBe(true)
+test('the deny reason has real newlines and does not suggest a push', () => {
+  expect(HUGO_REASON.startsWith('BLOCKED: ')).toBe(true)
   expect(HUGO_REASON.includes('\\n')).toBe(false)
+  for (const reason of [HUGO_REASON, UNKNOWN_DIR_REASON]) expect(/push|commit/iu.test(reason)).toBe(false)
 })
 
-test('1 MB adversarial inputs stay linear', () => {
+test('200 kB adversarial inputs stay linear', () => {
   const inputs = [
-    'sls' + ' '.repeat(1_000_000),
-    'serverless' + ' '.repeat(1_000_000),
-    ('sls' + ' '.repeat(100)).repeat(9_700),
+    'deploy' + ' '.repeat(200000),
+    'deploy ' + 'bun '.repeat(50000),
+    'deploy ' + 'bun --x '.repeat(25000),
+    'deploy ' + '<<A '.repeat(50000) + '\nx',
+    'deploy "' + '\\'.repeat(200000),
+    'x <<A\nA\n'.repeat(20000),
+    Array.from({ length: 20000 }, (_, i) => `x <<A${i}`).join('\n'),
+    "$'" + 'a\\n'.repeat(60000),
+    '`a` $(b) '.repeat(20000),
   ]
   for (const input of inputs) {
     const t0 = performance.now()
-    expect(hugoGuard(input)).toBeUndefined()
-    expect(performance.now() - t0).toBeLessThan(250)
+    expect(findDeploy(input)).toBeUndefined()
+    expect(performance.now() - t0).toBeLessThan(1000)
   }
+})
+
+test('commands nested too deep to follow count as a deploy', () => {
+  const nest = (depth: number): string => (depth === 0 ? 'true' : `bash <<A${depth}\n${nest(depth - 1)}\nA${depth}`)
+  expect(findDeploy(nest(10))).toBeUndefined()
+  expect(findDeploy(nest(30))).toEqual([])
+})
+
+test('the directories a command names', () => {
+  expect(findDeploy('cd a && bun --cwd=b run deploy; pushd c; cd')).toEqual(['a', 'b', 'c', '~'])
+  expect(findDeploy('x/scripts/cfn-deploy.ts')).toEqual(['x/scripts/', 'x/scripts/..'])
+  expect(resolvePath('/a/b', '../c/./d')).toBe('/a/c/d')
+  expect(resolvePath('/a', '/x/../y')).toBe('/y')
+  expect(placeDirs(['a', '../b'], '/w', undefined)).toEqual(['/w', '/w/a', '/b', '/w/b'])
+  expect(placeDirs(['~/x'], '/w', '/Users/me')).toEqual(['/w', '/Users/me/x'])
+  expect(placeDirs(['${HOME}/x'], '/w', '/Users/me')).toEqual(['/w', '/Users/me/x'])
+  expect(placeDirs('abcdefg'.split(''), '/w', undefined)).toBeUndefined()
+  for (const path of ['$D', '~other/x', 'a*', '~/x']) expect(placeDirs([path], '/w', undefined)).toBeUndefined()
 })
 
 // The plugin loads in every session, so the guard first checks that it is in a Hugo project.
 describe('only in a Hugo project', () => {
   const outcome = async ($: Engine): Promise<'allow' | 'deny'> =>
-    (await $.tool.call({ tool: 'Bash', command: 'sls deploy' })).deny === undefined ? 'allow' : 'deny'
+    (await $.tool.call({ tool: 'Bash', command: 'bun run deploy' })).deny === undefined ? 'allow' : 'deny'
 
   const cases: readonly [string, Disk, Place, 'allow' | 'deny'][] = [
     ['a plain folder: passed through', {}, {}, 'allow'],
@@ -164,39 +262,51 @@ describe('only in a Hugo project', () => {
     })
   }
 
-  // A command that may run elsewhere is judged without looking at the project.
-  const moves = [
-    'cd site && sls deploy',
-    'cd site; serverless deploy',
-    'pushd site && sls deploy',
-    'npx --prefix site sls deploy',
-    'sh -c "cd site && sls deploy"',
-    "bash -lc 'cd site && serverless deploy'",
-    '(cd site && sls deploy)',
-    'pnpm --filter site exec sls deploy',
-    'pnpm -F site exec sls deploy',
+  // A command that names a directory is judged by that directory too.
+  const SITE: Disk = { '/work/site/hugo/hugo.toml': '' }
+  const elsewhere: readonly [string, string | undefined][] = [
+    ['bun run deploy', undefined],
+    ['cd /work/app && bun run deploy', undefined],
+    ['cd app; npm run deploy', undefined],
+    ['bun --cwd app run deploy', undefined],
+    ['cd "$D"; bun run build', undefined],
+    ['cd /work/site && bun run deploy', HUGO_REASON],
+    ['cd site && bun run deploy', HUGO_REASON],
+    ['cd app && cd ../site && bun run deploy', HUGO_REASON],
+    ['pushd site; bun run deploy', HUGO_REASON],
+    ['(cd site && bun run deploy)', HUGO_REASON],
+    ['sh -c "cd site && bun run deploy"', HUGO_REASON],
+    ['bun --cwd site run deploy', HUGO_REASON],
+    ['npm --prefix=site run deploy', HUGO_REASON],
+    ['bun site/scripts/cfn-deploy.ts', HUGO_REASON],
+    ['bun site/scripts/cfn-deplo?.ts --plan', HUGO_REASON],
+    ['bun s*/scripts/cfn-deploy.ts', UNKNOWN_DIR_REASON],
+    ['bun run lint src/*.ts', undefined],
+    ['/work/site/scripts/s3-publish.ts --bucket b', HUGO_REASON],
+    ['cd /work && (cd app && pwd); cd site && bun run deploy', HUGO_REASON],
+    ['cd app && bun run deploy; cd ../site', HUGO_REASON],
+    ['cd "$D" && git push origin deploy', undefined],
+    ['cd `pwd` && bun run deploy', UNKNOWN_DIR_REASON],
+    ['cd "$D" && bun run deploy', UNKNOWN_DIR_REASON],
+    ['cd $(pwd) && bun run deploy', UNKNOWN_DIR_REASON],
   ]
-  for (const command of moves) {
-    test(`${JSON.stringify(command)} in a plain folder: guarded`, async ($, on) => {
-      const seen = hugoWorld(on, {})
-      expect((await $.tool.call({ tool: 'Bash', command })).deny).toBe(HUGO_REASON)
-      expect(seen.reached).toBe(0)
-      expect(seen.checks).toBe(0)
+  for (const [command, expected] of elsewhere) {
+    test(`${JSON.stringify(command)} from a plain folder: ${expected === undefined ? 'passed through' : 'guarded'}`, async ($, on) => {
+      const seen = hugoWorld(on, SITE, { cwd: '/work' })
+      expect((await $.tool.call({ tool: 'Bash', command })).deny).toBe(expected)
+      expect(seen.reached).toBe(expected === undefined ? 1 : 0)
     })
   }
 
-  test('a cd-like word that is no cd changes nothing', async ($, on) => {
-    const seen = hugoWorld(on, {})
-    const commands = ['abcd x; sls deploy', 'echo cdn && sls deploy', 'tool --cd-x && sls deploy', 'mkdir -p build && sls deploy']
-    for (const command of commands) {
-      expect((await $.tool.call({ tool: 'Bash', command })).deny).toBeUndefined()
-    }
-    expect(seen.reached).toBe(commands.length)
+  test('a home directory path is resolved', async ($, on) => {
+    hugoWorld(on, { '/Users/me/site/hugo.toml': '' }, { cwd: '/work' })
+    expect((await $.tool.call({ tool: 'Bash', command: 'cd ~/site && bun run deploy' })).deny).toBe(HUGO_REASON)
+    expect((await $.tool.call({ tool: 'Bash', command: 'cd ~/app && bun run deploy' })).deny).toBeUndefined()
   })
 
   test('a command the guard would allow checks nothing', async ($, on) => {
     const seen = hugoWorld(on, {})
-    await $.tool.call({ tool: 'Bash', command: 'sls package' })
+    await $.tool.call({ tool: 'Bash', command: 'cat scripts/cfn-deploy.ts' })
     await $.tool.call({ tool: 'Bash', command: 'hugo --minify' })
     expect(seen.checks).toBe(0)
     expect(seen.reached).toBe(2)

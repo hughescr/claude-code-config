@@ -66,7 +66,7 @@ Current plugins:
 - **craig-core** - Craig's instructions (the global CLAUDE.md, and a hooks module that loads the main-session, sub-agent, routing, git and code instructions by role and project type), the Claude route agents (`craig-core:<route>`), and the my-writing-style and routing-refresh skills; see `my-plugins/craig-core/README.md`
 - **bluesky** - Read Bluesky posts, threads, profiles and search; draft in Craig's voice and post as @craig.rungie.com after a preview and explicit confirmation (a Node CLI plus the `bluesky` and `bluesky-voice` skills); see `my-plugins/bluesky/README.md`
 - **generic-dev** - General development agents and skills
-- **hugo** - Hugo static site generator support (agents, commands, hooks, skills)
+- **hugo** - Craig's Hugo sites: a skill that points agents to each site's own conventions, build and preview commands, and a guard against deploying from this machine
 - **javascript** - JavaScript development agents and skills
 - **typescript** - TypeScript hooks and skills, plus a language-server launcher that runs the server the project's package.json declares (`tsc --lsp` including an npm alias of TypeScript 7, `tsgo`, `tsrs` or `typescript-language-server`; undeclared binaries in node_modules are ignored) and a SessionStart notice when only a fallback is available; see `my-plugins/typescript/README.md`
 - **duckdb** - DuckDB integration

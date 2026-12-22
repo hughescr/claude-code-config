@@ -36,12 +36,12 @@
     {
       "name": "generic-dev",
       "source": "./my-plugins/generic-dev",
-      "description": "Generic development tools for any coding project - LSP code navigation with changes made by Edit or Write, debugging, and documentation"
+      "description": "Generic development tools for any coding project - LSP code navigation, debugging, and documentation"
     },
     {
       "name": "hugo",
       "source": "./my-plugins/hugo",
-      "description": "Hugo static site development plugin with agents for template development, content management, asset pipeline, and AWS deployment"
+      "description": "Craig's Hugo sites: a skill that sends agents to each site's own conventions, build and preview commands, and a guard against deploying from this machine"
     },
     {
       "name": "duckdb",
