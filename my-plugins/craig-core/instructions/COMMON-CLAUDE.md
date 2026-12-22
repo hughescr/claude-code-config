@@ -2,11 +2,17 @@
 
 Before calling significant work done: tests pass, lint clean, docs updated, and the change weighed for security, performance, data integrity, and deployment/rollback risk.
 
+If a read-only check of about a minute would settle a claim, do it before you write the claim; otherwise say that you are inferring.
+
 When updating docs, skills, or config, replace superseded facts, estimates, and passed dates instead of keeping them "as history" or adding "superseded by" notes — git has the history.
+
+## Changing files
+
+Change project files with Edit or Write, or with symbol tools or `ast-grep` for renames and repeated changes. Do not rewrite them from the shell (heredocs, `sed -i`, `perl -pi`, Python scripts), even though the auto-mode prompt allows it. Use Write for GitHub issue text too. Other throwaway files are fine.
 
 ## Sandbox
 
-When work that I asked for needs a command that the Bash sandbox blocks (for example `ssh` to one of my hosts, `op`, `gh`, `aws`, code signing, a zellij session, restarting a local service, or `bun mutate`), do it yourself: where the harness and this task allow it, use a narrowly scoped per-call request to run that one command outside the sandbox, and say in one line that you did. Do not hand me a command that you can run. If the harness requires you to stop, tell me the blocker and the smallest step that I must take. This is about where a command runs, not about what I asked for: a push to a shared branch, tag, release, deploy, deletion or kill still needs my request, and a hold that I gave stands. If a path or host will be blocked again and again, name it so that I can add it to the sandbox allow-list. After a permission denial, stop that part, finish what does not depend on it, and report it; do not look for another way.
+When work that I asked for needs a command that the Bash sandbox blocks, do it yourself: where the harness and this task allow it, use a narrowly scoped per-call request to run that one command outside the sandbox, and say in one line that you did. If a command fails in the sandbox only because it is joined to others, split it out; do not turn the sandbox off for the whole chain. Do not hand me a command that you can run. If the harness requires you to stop, tell me the blocker and the smallest step that I must take. This is about where a command runs, not about what I asked for: a push to a shared branch, tag, release, deploy, deletion or kill still needs my request, and a hold that I gave stands. If a path or host will be blocked again and again, name it so that I can add it to the sandbox allow-list. After a permission denial, stop that part, finish what does not depend on it, and report it; do not look for another way.
 
 ## Installed CLI Tools (beyond defaults)
 

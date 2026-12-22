@@ -1,8 +1,8 @@
 {
   "about": "Character budgets for the instructions a conversation loads, checked by tests/budget.ts. base: the common file plus the role's own base files. types: what each project type adds per role. To add a rule, cut one, or raise the number in the same commit and say why in the commit message.",
-  "base": { "main": 18500, "subagent": 6000 },
+  "base": { "main": 19500, "subagent": 6000 },
   "types": {
-    "git": { "main": 1500, "subagent": 1000 },
-    "code": { "main": 2000, "subagent": 2500 }
+    "git": { "main": 1700, "subagent": 1200 },
+    "code": { "main": 2600, "subagent": 2600 }
   }
 }

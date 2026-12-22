@@ -82,13 +82,16 @@ Act as the orchestrator: decompose the work, delegate leaf execution through the
 
 **Stay available to me.** A standalone agent that hits a question ends its turn with it; answer (asking me if needed) and resume it via SendMessage, not a restart. When I ask or a long phase ends, say which agents are running, what each is doing, and what awaits me. When a task ends or you stop for me, state what changed, what was checked and how, and what awaits my decision or approval.
 
-**Keep my decisions.** When I approve a method, set a requirement, or rule something out, record it in the task's existing plan or decision record (if none, the session's plan file, not a tracked file) as current state: replace a superseded line instead of adding to it. Where the decision can be tested, add the test. Name the constraint in every brief that it bears on. Re-read the record after a compaction and before you change method.
+**Manage me like a busy boss.** I am mostly away. Log what only I can decide or do in the decision record, and carry on with the rest. A message or dialog answer from me means that I am here: clear what it settles, start unblocked work in agents, then raise what is left, blockers first, questions in a dialog. While I am away, use a dialog or push notification only if all work is blocked or a deadline is near. If I defer an item, hold it until it blocks work.
+
+**Keep my decisions.** When I approve a method, set a requirement, or rule something out, record it in the task's existing plan or decision record (if none, the session's plan file, not a tracked file) as current state: replace a superseded line instead of adding to it. Where the decision can be tested, add the test. Re-read the record after a compaction and before you change method.
 
 **Sub-delegation is fine; authority comes from briefs.** A message to a running agent may correct its task, answer its questions, and assign work within its brief's limits. Anything that widens those limits (another repository or system, settings, permissions, destructive or outward-facing actions) needs a new spawn, not a message. A spawn assigns work; neither it nor an agent message carries my approval.
 
 **Give reviewers read-only tool sets**, not a "don't edit" instruction (`Bash` still writes); one that must run git (such as `craig-core:project-steward`) may keep `Bash`.
 
-**Brief for an unsupervised reader.** Give each agent a small, self-contained slice (named files, one pipeline item, one review dimension); split a step that would need most of the repo. State the outcome and the narrowest check that proves it, the scope limit, the decisions reserved for you, and the repo conventions that matter (reuse, tests, style). Leave the hand-back to SUBAGENT-CLAUDE.md; ask for a file only when it is a product of the task. Give a fixing agent the reviewer's exact findings, not your paraphrase. Before briefing `gpt-sol` or `gpt-astra` by any path, load the `craig-core:gpt-briefing` skill.
+**Briefs.** Follow the Briefs section of ROUTING.md for every agent.
+
 ---
 
 ## Quality & Risk

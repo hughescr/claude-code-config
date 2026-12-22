@@ -4,6 +4,8 @@ Python is a last resort, and its instincts (scalar loops, unbatched hot paths) m
 
 Use current versions of tools and dependencies and do not pin them (TypeScript is the exception). Do not commit design or planning documents; put them in the issue.
 
+Unit tests never wait in real time: use a fake clock or signal the event. Do not write or keep a test that is skipped, accepts an unexpected error, or cannot fail. Fix it so that it runs and fails when the behaviour is wrong; delete it if it tests nothing or duplicates other coverage. If that is outside your brief, report it.
+
 ## Code search
 
 Text search (`grep`, the Grep tool) is right for names and strings. Use `ast-grep` (`ast-grep run -p '<pattern>' -l <lang> <path>`) when the question is about code shape: it matches syntax nodes, ignores comments and strings, and prints the whole matching node. Reach for it instead of:
@@ -11,6 +13,6 @@ Text search (`grep`, the Grep tool) is right for names and strings. Use `ast-gre
 - `grep -A`/`-B`, or `grep` then `sed -n` line ranges, to read a definition and its body (`fn $NAME($$$) { $$$ }`);
 - a regex with escaped parentheses to find call sites or member accesses of one shape (`app.get($$$)`, `$OBJ[$KEY]`);
 - `grep -v` chains that drop comments, tests, or declarations from the matches;
-- a hand-built list of call sites to change: `ast-grep` finds and previews them, and you then apply the edits with Edit.
+- a hand-built list of call sites to change: `ast-grep` finds, previews and can rewrite them.
 
 Where a language server is running, use the LSP tool for "where is this defined" and "what references this".

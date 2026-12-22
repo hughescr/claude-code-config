@@ -22,6 +22,12 @@ Haiku takes prompts expected to stay under 100k tokens per request; the same wor
 
 Keep `gpt-astra` prompts under 272k tokens unless the task needs more: above that the API prices the whole request at 2x, so assume the Codex allowance drains faster. Verification follows the pairing table.
 
+### Briefs
+
+In each brief, say what the work must achieve for Craig's goal. Include requirements that Craig never stated but that follow from the goal, and say which ones those are. List the questions that are still open. Ask reviewers first whether the change does what the brief says it must.
+
+**Brief for an unsupervised reader.** Give each agent a small, self-contained slice (named files, one pipeline item, one review dimension); split a step that would need most of the repo. State the outcome and the narrowest check that proves it, the scope limit, the decisions reserved for you, and the repo conventions that matter (reuse, tests, style). Leave the hand-back to SUBAGENT-CLAUDE.md; ask for a file only when it is a product of the task. Give a fixing agent the reviewer's exact findings, not your paraphrase. Before briefing `gpt-sol` or `gpt-astra` by any path, load the `craig-core:gpt-briefing` skill.
+
 ### Cross-family pairing
 
 Claude work is challenged by a GPT route and GPT work by a Claude route; no model reviews its own output. Size the challenger to the cost of being wrong, not to the proposer's rank. A proposer named without `@` means that route at any effort it allows. Cross-family proposers exist only where those routes are available. When cross-family routes are unavailable, Codex quota is constrained, or Craig asks, a fresh same-family challenger is acceptable; report it as same-family.
