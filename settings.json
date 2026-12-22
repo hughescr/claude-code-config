@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "cleanupPeriodDays": 365,
+  "cleanupPeriodDays": 3650,
   "env": {
     "ANTHROPIC_BASE_URL": "http://127.0.0.1:8317",
     "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY": "1",
@@ -20,9 +20,6 @@
       "Skill(hugo:hugo-preview)",
       "Bash(gh run list:*)",
       "Bash(gh run view:*)",
-      "Bash(tree:*)",
-      "Bash(grep:*)",
-      "Bash(wc:*)",
       "Read(//tmp/claude/**)",
       "Edit(//tmp/claude/**)",
       "Read(//private/tmp/claude-*/**)",
@@ -38,6 +35,17 @@
             "type": "command",
             "command": "/opt/homebrew/bin/bun ${HOME}/.claude/hooks/mods-flag-reconcile.ts",
             "timeout": 3
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${HOME}/.claude/hooks/compress-old-sessions.sh",
+            "timeout": 5
           }
         ]
       }
@@ -74,7 +82,10 @@
     "javascript@craigs-claude-plugins": true,
     "typescript@craigs-claude-plugins": true,
     "hugo@craigs-claude-plugins": true,
-    "zellij@craigs-claude-plugins": true
+    "zellij@craigs-claude-plugins": true,
+    "box@synced": false,
+    "operations@synced": false,
+    "design@synced": false
   },
   "extraKnownMarketplaces": {
     "craigs-claude-plugins": {
@@ -119,6 +130,23 @@
   "sandbox": {
     "enabled": true,
     "autoAllowBashIfSandboxed": true,
+    "network": {
+      "allowAllUnixSockets": true,
+      "allowLocalBinding": true
+    },
+    "filesystem": {
+      "allowWrite": [
+        "~/Library/Caches/Mozilla.sccache"
+      ]
+    },
+    "credentials": {
+      "files": [
+        { "path": "~/.codex/auth.json", "mode": "deny" },
+        { "path": "~/.config/utraque/deepseek.key", "mode": "deny" },
+        { "path": "~/.netrc", "mode": "deny" },
+        { "path": "~/.docker/config.json", "mode": "deny" }
+      ]
+    },
     "excludedCommands": [
       "ssh *",
       "scp *",
@@ -132,15 +160,11 @@
       "security *",
       "bun mutate",
       "bun mutate *"
-    ],
-    "network": {
-      "allowAllUnixSockets": true,
-      "allowLocalBinding": true
-    },
-    "filesystem": {
-      "allowWrite": [
-        "~/Library/Caches/Mozilla.sccache"
-      ]
+    ]
+  },
+  "modelSettings": {
+    "claude-fable-5-2": {
+      "autoCompactWindow": 500000
     }
   },
   "promptSuggestionEnabled": false,
@@ -173,10 +197,5 @@
       "Protected IaC scopes: the CloudFormation stack, S3 bucket and CloudFront distribution that serve rungie.com, the Route 53 hosted zones, the GitHub OIDC provider and every IAM role, and any stack or Lambda whose name contains prod."
     ]
   },
-  "voiceEnabled": false,
-  "modelSettings": {
-    "claude-fable-5-2": {
-      "autoCompactWindow": 500000
-    }
-  }
+  "voiceEnabled": false
 }
