@@ -54,6 +54,11 @@
       "description": "Blocks destructive git commands that discard uncommitted work (in-process tool.call mod)"
     },
     {
+      "name": "zellij",
+      "source": "./my-plugins/zellij",
+      "description": "Run watchable, interactive and long-lived commands in Zellij: a skill and a tested wait helper. Enable only on machines that have Zellij"
+    },
+    {
       "name": "mods-probe",
       "source": "./my-plugins/mods-probe",
       "description": "Flag tracker: on session.start shows a notice and logs a line to ~/.claude/mods-flag.log when hooks modules are ON"

@@ -73,7 +73,8 @@
     "generic-dev@craigs-claude-plugins": true,
     "javascript@craigs-claude-plugins": true,
     "typescript@craigs-claude-plugins": true,
-    "hugo@craigs-claude-plugins": true
+    "hugo@craigs-claude-plugins": true,
+    "zellij@craigs-claude-plugins": true
   },
   "extraKnownMarketplaces": {
     "craigs-claude-plugins": {

@@ -1,0 +1,5 @@
+{
+  "name": "zellij",
+  "description": "Run watchable, interactive and long-lived commands in Zellij: a skill and a wait helper. For machines that have Zellij.",
+  "author": { "name": "Craig R. Hughes" }
+}

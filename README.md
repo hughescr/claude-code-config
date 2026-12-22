@@ -24,7 +24,7 @@ add the marketplace (`hughescr/claude-code-config`) with automatic sync to reach
 
 Locally, `settings.json` registers this directory itself as the `craigs-claude-plugins`
 marketplace (a `directory` source in `extraKnownMarketplaces`), so sessions read each plugin from its folder here.
-That makes every plugin **available**; `settings.json` enables `craig-core`, `bluesky`, `git-guard`, `mods-probe`
+That makes every plugin **available**; `settings.json` enables `craig-core`, `bluesky`, `git-guard`, `mods-probe`, `zellij`
 and the four mixin plugins `generic-dev`, `javascript`, `typescript` and `hugo` in every session. A project enables
 any other plugin of the marketplace in its own `.claude/settings.json`, for example
 `"enabledPlugins": {"duckdb@craigs-claude-plugins": true}`. Plugin manifests carry no `version`: the commit SHA is the
@@ -72,6 +72,7 @@ Current plugins:
 - **duckdb** - DuckDB integration
 - **resin-print-prep** - Prep 3D meshes for resin printing in Blender (via Blender MCP)
 - **git-guard** - Blocks destructive git commands (in-process mod)
+- **zellij** - Run watchable, interactive and long-lived commands in Zellij (a skill and a wait helper); only for machines that have Zellij, so not for the claude.ai account; see `my-plugins/zellij/README.md`
 - **mods-probe** - Flag probe for hooks modules
 
 (`plugins/` still exists but holds only Claude Code's own install machinery —
