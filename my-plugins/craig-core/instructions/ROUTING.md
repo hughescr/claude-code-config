@@ -9,12 +9,12 @@ Each row names a route's default effort, then its other allowed efforts; the rou
 | Route @ effort | Prefer it for |
 |---|---|
 | `craig-core:haiku` @ `xhigh` (also `low`) | High-volume extraction and classification whose requests clearly stay under 100k tokens. |
-| `craig-core:sonnet` @ `medium` (also `low`, `high`) | Challenger of Sol @ `medium` work. The default for small tasks when `gpt-sol` is unavailable: `low`, or `medium` when they need more judgment. At `high`, substantive execution when Opus quota is tight. |
+| `craig-core:sonnet` @ `medium` (also `low`, `high`) | Challenger of Sol @ `medium` work. The default for Sol's small tasks when `gpt-sol` is unavailable or Codex is tight: `low`, or `medium` when they need more judgment. At `high`, substantive execution when Opus quota is tight. |
 | `craig-core:opus` @ `medium` (also `high`, `xhigh`, `max`) | Normal substantive execution: the default leaf route. Routine verification. At `high`, heavy work, consequential verification or challenge, and complex debugging. At `max`, the hardest work and escalation when `high` or `xhigh` stalls. |
 | `craig-core:fable` @ `high` | A second Claude model's view on hard judgment calls, or when Opus @ `max` stalls. Costs as much as Opus @ `max` and scores lower; track quota use. |
-| `gpt-sol` @ `medium` (also `high`, `xhigh`) | The default for small tasks: bounded work with objective checks, small sub-agent leaf work. At `high`, small tasks that need more judgment, and fallback when Astra is unavailable. |
+| `gpt-sol` @ `medium` (also `high`, `xhigh`) | The default for small tasks: bounded work with objective checks, small sub-agent leaf work, and code changes of about one commit whose exact behaviour and edge cases the brief states and the project's checks can prove. At `high`, small tasks that need more judgment, and fallback when Astra is unavailable. |
 | `gpt-astra` @ `high` (also `medium`, `xhigh`, `max`) | Design calls, security review, challenge of Fable work, escalation from Sol, complex debugging. At `medium`, challenger of Opus work below `max`. |
-| `gpt-terra` @ `medium`/`high` (also `low`, `xhigh`, `max`) | Haiku's cross-family peer for small bounded work; at `high`, the cheap challenger for Haiku work. At `xhigh`, visual, 3D, and geometry work. |
+| `gpt-terra` @ `medium`/`high` (also `low`, `xhigh`, `max`) | Haiku's cross-family peer for small bounded work; at `high`, the cheap challenger for Haiku work. Not for many edge cases. At `xhigh`, visual, 3D, and geometry work. |
 | `gpt-luna` @ `low`/`medium` | Cheap cross-family peer of the Haiku routes, below `craig-core:haiku` @ `xhigh`. |
 | `deepseek-flash` @ `max` (also `low`) | The DeepSeek (third-family) route; takes images. |
 
@@ -26,7 +26,7 @@ Keep `gpt-astra` prompts under 272k tokens unless the task needs more: above tha
 
 In each brief, say what the work must achieve for Craig's goal. Include requirements that Craig never stated but that follow from the goal, and say which ones those are. List the questions that are still open. Ask reviewers first whether the change does what the brief says it must.
 
-**Brief for an unsupervised reader.** Give each agent a small, self-contained slice (named files, one pipeline item, one review dimension); split a step that would need most of the repo. State the outcome and the narrowest check that proves it, the scope limit, the decisions reserved for you, and the repo conventions that matter (reuse, tests, style). Leave the hand-back to SUBAGENT-CLAUDE.md; ask for a file only when it is a product of the task. Give a fixing agent the reviewer's exact findings, not your paraphrase. Before briefing `gpt-sol` or `gpt-astra` by any path, load the `craig-core:gpt-briefing` skill.
+**Brief for an unsupervised reader.** Give each agent a small, self-contained slice (named files, one pipeline item, one review dimension); split a step that would need most of the repo. State the outcome and the narrowest check that proves it (the project's own command), the scope limit, the decisions reserved for you, and the repo conventions that matter (reuse, tests, style). Leave the hand-back to SUBAGENT-CLAUDE.md; ask for a file only when it is a product of the task. Ask which existing tests were edited and why; check those edits. Give a fixing agent the reviewer's exact findings, not your paraphrase. Before briefing `gpt-sol` or `gpt-astra` by any path, load the `craig-core:gpt-briefing` skill.
 
 ### Cross-family pairing
 

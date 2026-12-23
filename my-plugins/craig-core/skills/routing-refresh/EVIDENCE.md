@@ -17,7 +17,7 @@ ROUTING.md is loaded into every main session and read by every sub-agent that de
 | `gpt-terra` @ `low` | Cross-family peer of `craig-core:haiku` @ `low`; stronger, at under half the snapshot cost (Haiku costs less than the snapshot shows on prompts under 100k). Verify consequential output with a stronger route. |
 | `gpt-terra` @ `medium`/`high` | Cross-family peers of `craig-core:haiku` @ `xhigh` for small bounded work. At `high`, also the cheap challenger for Haiku work. |
 | `gpt-terra` @ `xhigh`/`max` | Visual, 3D, and geometry work; prefer `xhigh`. For other work use the Sol, Astra, or Claude rows. |
-| `gpt-sol` @ `medium` | The default for small tasks. Also routine verification of Claude work. |
+| `gpt-sol` @ `medium` | The default for small tasks and for exactly specified changes of about one commit. Also routine verification of Claude work. |
 | `gpt-sol` @ `high`/`xhigh` | Small tasks that need more judgment. Prefer `high` over `xhigh`. |
 | `gpt-astra` @ `medium`/`high`/`xhigh`/`max` | Prefer `high`; `xhigh` for the hardest; `max` only if `xhigh` fell short. |
 | `deepseek-flash` @ `low` | Mechanical work and summaries; capability at `low` is unmeasured. |
@@ -116,13 +116,30 @@ Artificial Analysis Intelligence Index v5.1 @ cost per index task, all rows read
 - **No `craig-core:opus` @ `low`:** it ties `medium` (58.7 against 58.9) at 11% less cost, so it duplicates it; `medium` is Anthropic's default.
 - **No `craig-core:fable` effort but `high`:** Opus @ `low` matches or beats Fable @ `low` to `xhigh` at lower cost, and Opus @ `xhigh` ties Fable @ `max` (62) at about a tenth of the cost. `high` stays only for a second model's view, or when Opus @ `max` stalls.
 
+### Route benchmark, 2026-12-22
+
+Source: `~/Claude/Projects/route-benchmark/COMPARISON.md` on Craig's Mac. 53 tasks from Craig's own repositories, each a real commit with an exact brief and hidden tests; one attempt each.
+
+| Route | No fair check failed, after review | As first graded | Cost per attempt (list price) | Median time |
+|---|---|---|---|---|
+| `craig-core:opus` @ `medium` | 52/53 | 51/53 | $1.48 | 4.1 min |
+| `craig-core:sonnet` @ `low` | 51/53 | 50/53 | $0.55 | 2.8 min |
+| `gpt-sol` @ `medium` | 53/53 | 47/53 | $0.75 (lower limit) | 5.8 min |
+| `gpt-terra` @ `high` | 48/53 | 48/53 | $0.16 (lower limit) | 3.6 min |
+| `deepseek-flash` @ `max` | 14/15 | 14/15 | $0.11 (partly off-peak) | 7.0 min |
+
+- Neither Sol @ `medium` nor Sonnet @ `low` showed a clear loss against Opus @ `medium`. The 95% intervals still allow a disadvantage of 11 points for Sonnet and 5 for Sol. Sol's result rests on six grades that were changed after review; with its first grades the interval allows 20 points. One of its passes and one of Opus's also have a real defect that no test caught.
+- Sol comes first for exactly specified changes only because it is already the default for small tasks. The benchmark does not show that it is better than Sonnet, which was faster and cheaper at list price.
+- Terra @ `high` lost four tasks that Opus passed and won none (p = 0.125). Three of its five failures were edge cases, one was an unfinished task, and in one it rewrote the tests that forbid its behaviour and reported success.
+- The tasks do not test diagnosis, design or vague briefs. List price does not show subscription quota. Times were measured with up to eight agents at once, so use them only to compare routes.
+
 ### Claude Opus 5.6 and Sonnet 5.6
 
 Sources, checked 2026-12-21: [AA article](https://artificialanalysis.ai/articles/claude-opus-5-6-and-sonnet-5-6), [AA Opus 5.6](https://artificialanalysis.ai/models/claude-opus-5-6), [AA Sonnet 5.6](https://artificialanalysis.ai/models/claude-sonnet-5-6), [Anthropic announcement](https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6), [models overview](https://platform.claude.com/docs/en/about-claude/models/overview). The pages were read through a summarising fetch tool; the end of the announcement was read only as a summary. Released 2026-12-21.
 
 - **Price:** Opus $4 in / $20 out, cache read $0.20; Sonnet $2 / $10, cache read $0.10 (per 1M tokens). 1M context, 128K max output; text and image in. API default effort is `medium` for both; thinking is always on.
 - **Output tokens per index task:** Opus 30.9k / 34.4k / 44.8k / 68.2k / 199k and Sonnet 24.6k / 32.1k / 56.7k / 100k / 221k at low / medium / high / xhigh / max. Time per task is not published. AA ran every effort with Anthropic's fallback to older models enabled.
-- **Why Opus @ `medium` is the leaf default:** it scores 59 @ $1.62 against Sonnet @ `high` at 54 @ $1.42, 5 points for 14% more API cost. Anthropic: "start with Claude Opus 5.6 for most workloads."
+- **Why Opus @ `medium` is the leaf default:** it scores 59 @ $1.62 against Sonnet @ `high` at 54 @ $1.42, 5 points for 14% more API cost. Anthropic: "start with Claude Opus 5.6 for most workloads." Exception: exactly specified changes of about one commit (see Route benchmark, 2026-12-22).
 - **Why Sol, not Sonnet, takes small tasks (Craig, 2026-12-21):** Sol @ `medium` (48 @ $0.47) beats Sonnet @ `low` (46 @ $0.56), and Sol @ `high` (51 @ $0.65) beats Sonnet @ `medium` (49 @ $0.74). Opus and Sol are the go-to models, one per family. Sonnet @ `medium` challenges Sol @ `medium`; above that, Opus @ `medium` is the better challenger.
 - **Anthropic on Fable:** for "demanding reasoning and long-horizon agentic work, or when your evals on Claude Opus 5.6 at higher effort still fall short."
 - **Below their 5.5 predecessors:** AA-Briefcase Elo (Opus 1758 against 1789, Sonnet 1732 against 1804), and Sonnet on GDP.pdf (39% against 44%).
