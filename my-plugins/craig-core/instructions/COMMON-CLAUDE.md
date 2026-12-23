@@ -8,7 +8,7 @@ When updating docs, skills, or config, replace superseded facts, estimates, and 
 
 ## Changing files
 
-Change project files with Edit or Write, or with symbol tools or `ast-grep` for renames and repeated changes. Do not rewrite them from the shell (heredocs, `sed -i`, `perl -pi`, Python scripts), even though the auto-mode prompt allows it. Use Write for GitHub issue text too. Other throwaway files are fine.
+Change project files with Edit or Write, or with `ast-grep` for renames and repeated changes. Do not rewrite them from the shell (heredocs, `sed -i`, `perl -pi`, Python scripts), even though the auto-mode prompt allows it. Use Write for GitHub issue text too. Other throwaway files are fine.
 
 ## Sandbox
 

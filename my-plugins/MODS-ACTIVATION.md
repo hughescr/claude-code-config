@@ -37,12 +37,11 @@ a restart. No `claude plugin update` is needed on this machine. The cache folder
 `~/.claude/plugins/cache/craigs-claude-plugins/git-guard/unknown` from the install is not what sessions load. After
 an edit, verify that the new behaviour is active with the probe and debug-file grep below.
 
-**typescript and hugo** are enabled the same way, with `generic-dev` and `javascript`: `enabledPlugins` in
-`~/.claude/settings.json` names `typescript@`, `hugo@`, `generic-dev@` and `javascript@craigs-claude-plugins`, and
-sessions read them from `~/.claude/my-plugins/<name>/`; no `claude plugin install` is needed for a directory
+**typescript and hugo** are enabled the same way: `enabledPlugins` in `~/.claude/settings.json` names
+`typescript@craigs-claude-plugins` and `hugo@craigs-claude-plugins`, and sessions read them from `~/.claude/my-plugins/<name>/`; no `claude plugin install` is needed for a directory
 marketplace. They load in every session, so each guard checks the project itself and lets a command through outside
 a TypeScript / Hugo project (the conditions are in each plugin's README; a `.claude-mixins` line naming the plugin in
-the session's directory counts). craig-core's module hides the four plugins' agent types where they do not apply.
+the session's directory counts).
 
 typescript's `hooks/hooks.json` keeps the `SessionStart` hook (`ts-lsp-check.sh`, which exits at once outside a
 TypeScript project) beside the `modules` key; hugo's is exactly `{"modules": ["./register.ts"]}`.
@@ -85,8 +84,7 @@ with the Write/Edit tool, never shell redirection.
 `~/.claude/my-plugins/craig-core/`. Its `hooks/hooks.json` names the module (`"modules": ["./register.ts"]`) beside
 two command hooks, both at a session's edges: the SessionStart fallback `inject-instructions.sh` and the SessionEnd
 `clean-session-env.sh`. No command hook runs on a regular event. The module also checks every Agent call's route and
-effort (a `tool.call` hook) and hides the mixin plugins' agent types where they do not apply (an `agent.offer` hook),
-in-process; without mods every mixin agent is offered everywhere. The module reads the instruction files at use time; a change to `hooks/*.ts`
+effort (a `tool.call` hook) in-process. The module reads the instruction files at use time; a change to `hooks/*.ts`
 needs `/reload-plugins` or a restart. `my-plugins/craig-core/README.md` says which file loads where.
 
 **Verifying it live.** Start a new session with a debug file, in a git repository with a `package.json` (for example

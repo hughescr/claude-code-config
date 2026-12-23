@@ -26,17 +26,12 @@
     {
       "name": "javascript",
       "source": "./my-plugins/javascript",
-      "description": "JavaScript/Node.js development tools - npm packages and Bun runtime"
+      "description": "Skills for JavaScript and TypeScript work: the Bun runtime, testing standards, and Stryker mutation testing"
     },
     {
       "name": "typescript",
       "source": "./my-plugins/typescript",
       "description": "TypeScript-specific development tools - type checking, strict mode, and TSDoc"
-    },
-    {
-      "name": "generic-dev",
-      "source": "./my-plugins/generic-dev",
-      "description": "Generic development tools for any coding project - LSP code navigation, debugging, and documentation"
     },
     {
       "name": "hugo",

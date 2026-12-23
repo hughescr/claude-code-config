@@ -67,9 +67,7 @@ Claude Code gives each file extension one server: when two enabled plugins claim
 
 ## Usage
 
-This plugin is automatically loaded for TypeScript projects (detected via `tsconfig.json` or typescript in package.json). It builds on:
-- **generic-dev**: LSP code navigation, symbol editing, documentation tools
-- **javascript**: npm packages, Bun runtime
+This plugin loads in every session, and its guard and SessionStart notice act only in a TypeScript project. The `javascript` plugin's skills (Bun, testing standards, Stryker) apply to TypeScript too.
 
 ## Code Navigation (LSP)
 
@@ -83,10 +81,3 @@ Claude Code's `LSP` tool talks to the server above:
 - **prepareCallHierarchy / incomingCalls / outgoingCalls**: Analyze call relationships
 
 The server starts the first time Claude edits a matching file. Check `/plugin` (Errors tab) or `claude --debug` if it does not.
-
-## Plugin Stack
-
-For TypeScript projects, plugins are loaded in order:
-1. `generic-dev` - DevTools MCP (symbol editing, docs, security)
-2. `javascript` - nodejs-packages MCP, Bun runtime skill
-3. `typescript` - TypeScript quality skill, per-file compiler guard, language-server launcher

@@ -1,42 +1,9 @@
 # JavaScript Plugin
 
-JavaScript and Node.js development tools for Claude Code.
+Skills for JavaScript and TypeScript work. They are listed in every session where the plugin is enabled.
 
-## Agents
+- **bun-runtime**: Bun-first standards for packages, scripts, tests and bundling
+- **testing-standards**: how to write and review tests, above all of time-dependent, flaky or concurrent code
+- **stryker-mutation-testing**: Stryker mutation scores, surviving mutants, disable comments and the incremental cache
 
-| Agent | Model | Description |
-|-------|-------|-------------|
-| **dependency-platform** | sonnet | Package and dependency management specialist |
-
-## Skills
-
-- **bun-runtime**: Bun-first runtime standards for JavaScript projects
-
-## MCP Tools (via nodejs-packages)
-
-- `search-npm-packages` - Search the NPM registry
-- `get-npm-package-details` - Get package information
-- `list-npm-package-versions` - List available versions
-
-## LSP
-
-Provides TypeScript Language Server for JavaScript/TypeScript files:
-- `.js`, `.jsx`, `.mjs`, `.cjs` - JavaScript
-- `.ts`, `.tsx`, `.mts`, `.cts` - TypeScript
-
-### Built-in LSP Tools
-
-Claude Code provides built-in LSP tools for code navigation:
-- `goToDefinition` - Jump to where a symbol is defined
-- `findReferences` - Find all usages of a symbol
-- `documentSymbol` - List all symbols in a file
-- `workspaceSymbol` - Search symbols across the project
-- `hover` - Get type info and documentation
-- `goToImplementation` - Find interface implementations
-- `prepareCallHierarchy` / `incomingCalls` / `outgoingCalls` - Analyze call relationships
-
-These tools work automatically with the TypeScript Language Server configured by this plugin.
-
-## Usage
-
-`~/.claude/settings.json` enables this plugin in every session. It applies where the session's directory, or its repository root, has a `package.json`, or the session's directory has a `.claude-mixins` file with the line `javascript`; elsewhere craig-core's hooks module hides its agent. Its skills and MCP server are there in every session. It builds on the generic-dev plugin which provides symbolic editing tools (for refactoring via AST-based edits) and documentation lookup.
+The language server for `.js` and `.ts` files comes from the `typescript` plugin.
