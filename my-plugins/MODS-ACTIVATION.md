@@ -28,12 +28,11 @@ sandboxed run falsely says "turned off".
 
 ## How each guard loads
 
-`enabledPlugins` in `~/.claude/settings.json` names `typescript@craigs-claude-plugins` and
-`hugo@craigs-claude-plugins`. The marketplace `craigs-claude-plugins` is a directory source pointing at `~/.claude`, so
-sessions load each plugin from its source folder, `~/.claude/my-plugins/<name>/`, not from the plugin cache, and need no
-`claude plugin install` or `update` on this machine. A new session reads `hooks/hooks.json` there; a running session
-re-reads the folder with `/reload-plugins`, or after a restart. After an edit, verify that the new behaviour is active
-with the probe and debug-file grep below.
+Sessions get typescript and hugo from the claude.ai account on every surface, not from `~/.claude/my-plugins/<name>/`:
+`enabledPlugins` in `~/.claude/settings.json` sets the local copies to `false`, and no project enables its own. An edit
+reaches sessions after a push to `develop`, a claude.ai sync and a restart. To try an edit first, start
+`claude --plugin-dir ~/.claude/my-plugins/<name>`. After an edit, verify that the new behaviour is active with the probe
+and debug-file grep below.
 
 Both load in every session, so each guard checks the project itself and lets a command through outside a TypeScript /
 Hugo project (the conditions are in each plugin's README; a `.claude-mixins` line naming the plugin in the session's
@@ -41,15 +40,6 @@ directory counts).
 
 typescript's `hooks/hooks.json` keeps the `SessionStart` hook (`ts-lsp-check.sh`, which exits at once outside a
 TypeScript project) beside the `modules` key; hugo's is exactly `{"modules": ["./register.ts"]}`.
-
-Refreshing hugo elsewhere:
-
-- Sessions on this machine: nothing to install; they read the tree. `/reload-plugins` or restart long-lived sessions.
-- hugo marketplace copies: `misc.rungie.com` and `erica-s-hughes` enable `hugo@craigs-claude-plugins` from GitHub
-  (`hughescr/claude-code-config`). After a change to the plugin is pushed to that repo's default branch, in each of the two
-  repos, run `claude plugin marketplace update craigs-claude-plugins` and
-  `claude plugin update hugo@craigs-claude-plugins`. The hugo `plugin.json` has no `version` field, so check that the
-  update picks up the new commit.
 
 ## Verifying a guard live
 
@@ -126,8 +116,8 @@ Claude app, Cowork or cloud sessions.
 
 - craig-core: revert the commit that broke it, push to `develop` and sync. The change that introduced the module can no
   longer be reverted cleanly.
-- typescript or hugo: revert the commit that broke it, or set the plugin's `enabledPlugins` entry in
-  `~/.claude/settings.json` to `false` (typescript's language server goes with it). Then restart sessions.
+- typescript or hugo: revert the commit that broke it, push to `develop` and sync, or turn the plugin off on claude.ai
+  (typescript's language server goes with it). Then restart sessions.
 - Roll back at once if a session shows no mods-probe notice while a guard depends on the mod, a probe is not denied,
   or the flag log shows gaps.
 

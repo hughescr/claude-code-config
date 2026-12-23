@@ -15,21 +15,21 @@ Personal Claude Code configuration with plugin-based architecture, custom hooks,
 
 ```
 /plugin marketplace add hughescr/claude-code-config
-/plugin install typescript@craigs-claude-plugins
+/plugin install zellij@craigs-claude-plugins
 ```
 
-Do not install `craig-core` or `bluesky` this way where the claude.ai account already syncs them.
+Do not install `craig-core`, `bluesky`, `typescript` or `hugo` this way where the claude.ai account already syncs them.
 
 The marketplace manifest lives at `.claude-plugin/marketplace.json` and lists every plugin in `my-plugins/`. On claude.ai,
 add the marketplace (`hughescr/claude-code-config`) with automatic sync to reach chat and Cowork.
 
 Locally, `settings.json` registers this directory itself as the `craigs-claude-plugins`
 marketplace (a `directory` source in `extraKnownMarketplaces`), so sessions read each plugin from its folder here.
-That makes every plugin **available**. Each plugin is enabled in one place only. `craig-core` and `bluesky` come from the
-claude.ai account on every surface, the Mac included, so `settings.json` sets their local copies to `false`: an edit to
-them reaches new sessions only after a push to `develop` and a claude.ai sync. To try an edit first, start
-`claude --plugin-dir ~/.claude/my-plugins/craig-core`. `settings.json` enables `mods-probe`, `zellij` and the
-project plugins `typescript` and `hugo` in every session. A project enables any other plugin of the marketplace in its
+That makes every plugin **available**. Each plugin is enabled in one place only. `craig-core`, `bluesky`, `typescript` and
+`hugo` come from the claude.ai account on every surface, the Mac included, so `settings.json` sets their local copies to
+`false`: an edit to them reaches new sessions only after a push to `develop` and a claude.ai sync. To try an edit first,
+start `claude --plugin-dir ~/.claude/my-plugins/<name>`. `settings.json` enables only `mods-probe` and `zellij`, which
+are for this Mac. A project enables any other plugin of the marketplace in its
 own `.claude/settings.json`, for example `"enabledPlugins": {"duckdb@craigs-claude-plugins": true}`. Plugin manifests carry no `version`: the commit SHA is the
 version.
 
@@ -45,10 +45,11 @@ and `typescript` or `hugo` loads its TypeScript or Hugo instructions and turns o
 
 ## Surfaces
 
-- **Mac CLI and Desktop Code** load `~/.claude` directly, so both read `settings.json`. In the CLI its `env` block sends model requests through the utraque proxy (see `UTRAQUE-SETTINGS-DELTA.md`), checked live. Desktop Code ignores a base URL that settings supply and talks to Anthropic directly: the app manages provider routing for the sessions it starts (`CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST`), and the binary's own message says "settings-sourced provider/auth configuration does not apply". So Desktop Code has no `gpt-*` or `deepseek-*` routes. The `settings.json` SessionStart hook and permission rules apply only on these two; the typescript and hugo guards load only while the hooks-modules flag is on. On the Mac, an enabled local plugin shadows its `@synced` copy from claude.ai, so do not enable `craig-core` or `bluesky` locally.
+- **Mac CLI and Desktop Code** load `~/.claude` directly, so both read `settings.json`. In the CLI its `env` block sends model requests through the utraque proxy (see `UTRAQUE-SETTINGS-DELTA.md`), checked live. Desktop Code ignores a base URL that settings supply and talks to Anthropic directly: the app manages provider routing for the sessions it starts (`CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST`), and the binary's own message says "settings-sourced provider/auth configuration does not apply". So Desktop Code has no `gpt-*` or `deepseek-*` routes. The `settings.json` SessionStart hook and permission rules apply only on these two; the typescript and hugo guards load only while the hooks-modules flag is on. On the Mac, an enabled local plugin shadows its `@synced` copy from claude.ai, so do not enable `craig-core`, `bluesky`, `typescript` or `hugo` locally.
 - **Claude app** (chat and Cowork) gets only plugins synced to the claude.ai account. Where it loads craig-core's hooks module, the module injects the instructions as on the Mac. Where it runs only command hooks, craig-core's SessionStart fallback injects `MAIN-CLAUDE.md`, `COMMON-CLAUDE.md` and a notice that names the other files to read; sub-agents then get no craig-core text, and Agent calls are not checked for route and effort. Agents and hook context can arrive a moment after the session starts, so check again before assuming they are missing. Skills arrive through the sync, not uploads (`syncClaudeAiSkills: false` stops the upload sync). The app has no shell on the Mac, and its Mac-side tools (local MCP servers, granted folders, browser, computer use) work only while the Claude Desktop app is open. Make Mac changes in Claude Code (CLI, Desktop Code, or Remote Control from the phone). Do not enable `mods-probe` in the Claude app; it is a Mac-only diagnostic.
 - **Cloud sessions** (claude.ai/code) get the cloned repo's committed `.claude/`, the environment's variables and setup script, and the account's synced plugins. They cannot reach the proxy, which listens on the Mac's `127.0.0.1`, and `ANTHROPIC_BASE_URL` must be set before Claude Code starts, so routing there is Claude-only.
-- **Untested:** craig-core's hooks module (instruction loading and the route-and-effort check) on Desktop Code, cloud and the Claude app, and `routing-refresh` on the Claude app and cloud. The module, its sub-agent path and its route check are verified on the Mac CLI only; the shell hooks that it replaced were verified on more surfaces, and that does not carry over to it.
+- **Tested:** craig-core's hooks module is verified in full on the Mac CLI. In a cloud session on a Hugo site with TypeScript, the main session got every instruction file that applies (`HUGO.md` and `TYPESCRIPT.md` included). The typescript and hugo guards deny their probe commands on Desktop Code, from their claude.ai copies.
+- **Untested:** the module on the Claude app; its sub-agent path and route-and-effort check on Desktop Code, cloud and the Claude app; the two guards in cloud sessions; and `routing-refresh` on the Claude app and cloud.
 - **After changing instructions, hooks or plugins,** check a fresh session on each surface: instructions appear once, every `craig-core:*` agent is listed, and each skill loads once. The Claude app and cloud need Craig to check.
 
 ## Plugin Structure

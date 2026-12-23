@@ -32,4 +32,4 @@ Tests: `claude plugin test my-plugins/hugo`.
 
 ## How the plugin loads
 
-`hugo@craigs-claude-plugins` is enabled in `~/.claude/settings.json`, and the `craigs-claude-plugins` marketplace is this working tree, so sessions read the plugin from `~/.claude/my-plugins/hugo`. Two repositories (`misc.rungie.com`, `erica-s-hughes`) enable it from the GitHub marketplace copy, which gets a change only after it is pushed and `claude plugin update hugo@craigs-claude-plugins` is run there. See `my-plugins/MODS-ACTIVATION.md`.
+Every session gets it from the claude.ai account, so an edit takes effect after a push to `develop`, a claude.ai sync and a restart. The local copy is off in `~/.claude/settings.json`, and no site enables its own. See `my-plugins/MODS-ACTIVATION.md`.
