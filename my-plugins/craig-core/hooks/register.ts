@@ -36,6 +36,7 @@ import {
   userHasNativeCommon,
   warnQuietly,
 } from './load'
+import { isClaudeRoute, shortenSkillList } from './skills'
 
 /**
  * craig-core's instruction loading. The native `~/.claude/CLAUDE.md` (COMMON-CLAUDE.md) gives both roles the rules
@@ -53,6 +54,8 @@ import {
  * - `turn.start` (main loop): asks for `prompt.context` again once when what it delivered is unknown (a reload, a
  *   failed answer), and whenever the session root's project type changed (a `git init`, a new package.json). The
  *   start events detect afresh rather than trust the turn's cached answer.
+ * - `prompt.attachment` (`skill_listing`): a Claude route agent gets the skill list as names, with few descriptions; it
+ *   keeps the Skill tool and every skill. On any doubt it gets the engine's list.
  * - `tool.call` (Agent): denies a route agent called with `model`, or without `effort` on the CLI (cli/sdk-cli).
  * - `agent.offer`: hides the agent types of a mixin plugin (generic-dev, javascript, typescript, hugo) where that
  *   mixin does not apply in the session root; on any error it offers them.
@@ -98,6 +101,9 @@ function askIfChanged($: EngineInterface, state: State, kind: ProjectKind, where
 
 export const register: Register = on => {
   const state: State = { delivered: undefined, requested: undefined, cache: new Map() }
+  // The type each sub-agent started with, by its id. Only for agents that $.agent.list() leaves out, a Workflow's: a
+  // teammate starts under its name, not its type.
+  const startedAs = new Map<string, string>()
 
   on('prompt.context', async ($, e, next) => {
     const below = await next(e)
@@ -195,11 +201,38 @@ export const register: Register = on => {
     const delivered = state.delivered === undefined ? 'unknown' : describeKind(state.delivered)
     debug($, `SubagentStart ${e.agent_type} ${e.agent_id}: ${e.cwd} ${describeKind(here)} shared=${delivered} files=${names.join(',')}`)
     const mine = [composeStart(files.map(sectionOf), [...lines, routing]), ...(project === undefined ? [] : [project])]
+    startedAs.set(e.agent_id, e.agent_type)
     return { ...below, additionalContext: [...(below.additionalContext ?? []), ...mine] }
   }).catch(async ($, e, next) => {
+    startedAs.set(e.agent_id, e.agent_type)
     const below = await next(e)
     warnQuietly($, `could not load the sub-agent instructions for ${e.agent_type}; it was told which files to read`)
     return { ...below, additionalContext: [...(below.additionalContext ?? []), RECOVERY.subagent(instructionsDir($))] }
+  })
+
+  // A sub-agent re-reads the skill list on every request, and Claude route agents seldom use a skill that no brief or
+  // instruction names. Names are enough to call one.
+  on('prompt.attachment', { type: 'skill_listing' }, async ($, e, next) => {
+    const below = await next(e)
+    if (e.agentId === undefined || below.text === null) return below
+    const type = (await $.agent.list()).find(a => a.id === e.agentId)?.type ?? startedAs.get(e.agentId)
+    if (type === undefined) {
+      debug($, `skill_listing ${e.agentId}: agent type unknown, list left whole`)
+      return below
+    }
+    if (!isClaudeRoute(type)) return below
+    const commands = new Set((await $.command.list()).map(command => command.name))
+    const short = shortenSkillList(below.text, commands)
+    if (short === undefined || short.length >= below.text.length) {
+      debug($, `skill_listing ${type} ${e.agentId}: not a list to shorten, left as it is`)
+      return below
+    }
+    debug($, `skill_listing ${type} ${e.agentId}: ${below.text.length} -> ${short.length} characters`)
+    return { ...below, text: short }
+  }).catch(($, e, next) => {
+    // Fail open: the whole list costs tokens and loses nothing.
+    warnQuietly($, 'could not shorten the skill list of a sub-agent, so it is whole')
+    return next(e)
   })
 
   // The route calling convention, checked on every Agent tool call (the main loop's and every sub-agent's). A

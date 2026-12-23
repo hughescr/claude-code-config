@@ -67,6 +67,8 @@ use time, so an edited file reaches the next conversation without a reload.
   `git init`, a new `package.json`), so `GIT.md` or `CODE.md` arrive from the next request. A request counts as
   pending until an answer completes or fails, so it is not repeated while it waits; a sub-agent start in the session
   root and a session start, clear or compaction ask the same way when their fresh detection finds a change.
+- `prompt.attachment` (`skill_listing`) shortens the skill list of the Claude route agents; see Skill list of the Claude
+  route agents below.
 - `tool.call` (matcher `Agent`) checks the route calling convention; see Route effort enforcement below.
 - `agent.offer` (agent types named `generic-dev:*`, `javascript:*`, `typescript:*`, `hugo:*`) hides a mixin plugin's
   agent types where that mixin does not apply in the session root; see Mixin agents below.
@@ -166,6 +168,27 @@ text as the call's error result. It runs in-process for the main loop's and ever
 Workflow's `agent()` step is no tool call, so it is not checked (neither was it by the PreToolUse command hook this
 replaced). Add newly verified entrypoints to `EFFORT_ENTRYPOINTS` in `hooks/loadout.ts`. Without mods the check is
 absent.
+
+## Skill list of the Claude route agents
+
+A sub-agent carries the list of all skills, about 30,000 characters, in every request. In the month to 22 December 2026
+only 17 of 1,389 Claude route agents called a skill. For `craig-core:opus|sonnet|haiku|fable` the module's
+`prompt.attachment` hook therefore replaces the descriptions with the bare names (`shortenSkillList` in
+`hooks/skills.ts`). The Skill tool and every skill stay, so a brief that names a skill works as before.
+
+Three kinds of entry stay whole: `craig-core:gpt-briefing`, which an agent must find before its first `gpt-sol` or
+`gpt-astra` call; a skill whose description has Claude Code's phrase "Never call it yourself"; and an entry that holds a
+list item which is no known skill, since that could be part of the description or a skill that the module cannot tell.
+A name counts as known when `$.command.list()` has it and it is none of Claude Code's plain commands (`NO_SKILL`), or
+when it starts with `anthropic-skills:` (synced from claude.ai).
+
+What is lost: a Claude route agent no longer sees when a skill is meant to be used, only its name, so a brief should name
+a skill that the work needs. Whether results get worse without the descriptions has not been measured.
+
+The GPT and DeepSeek routes keep the whole list, because they do pick skills by description. So do the main session,
+every other agent type, an agent whose type cannot be told, and a list in a format that the module does not know (a
+Claude Code update could change it); the debug log says so in the last two cases, and for each list it shortens.
+`tests/skill-list.test.ts` holds the format; run it after an update.
 
 ## Session-env cleanup
 
