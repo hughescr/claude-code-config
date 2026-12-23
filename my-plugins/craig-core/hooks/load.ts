@@ -9,6 +9,7 @@ import {
   CODE_MARKER_FILES,
   COMMON_FILE,
   type Detection,
+  EVERY_SERVER,
   HUGO_CONFIG_FILES,
   INSTRUCTIONS_DIR,
   MIXINS_FILE,
@@ -29,6 +30,7 @@ import {
   firstTrue,
   isCrossFamilyAgentFile,
   isXcodeProject,
+  parseAgentServers,
   parseMixins,
   projectSection,
   projectSkipped,
@@ -148,31 +150,49 @@ async function forcedMixins($: Dollar, dir: string): Promise<ReadonlySet<Mixin>>
   return text === undefined ? new Set() : parseMixins(text)
 }
 
+/**
+ * The MCP servers that a `.claude-mixins` in any of `dirs` leaves to route agents. The repository root's file counts
+ * beside the directory's own, and so does the main checkout's for a worktree, which may lack a file that git does not
+ * track: another file can only keep more.
+ */
+async function namedServers($: Dollar, dirs: readonly string[]): Promise<ReadonlySet<string>> {
+  const texts = await Promise.all(dirs.map(dir => readSmallMarker($, `${dir}/${MIXINS_FILE}`)))
+  return new Set(texts.flatMap(text => (text === undefined ? [] : [...parseAgentServers(text)])))
+}
+
 async function detectNow($: Dollar, dir: string): Promise<Detection> {
   try {
     const copy = await $.vcs.detect({ path: dir })
     const dirs = copy !== null && copy.root !== dir ? [dir, copy.root] : [dir]
-    const [forced, marked, mixins] = await Promise.allSettled([
+    const [forced, marked, mixins, servers] = await Promise.allSettled([
       forcedMixins($, dir),
       hasCodeMarker($, dirs),
       markedMixins($, dirs),
+      namedServers($, copy?.mainRoot == null || dirs.includes(copy.mainRoot) ? dirs : [...dirs, copy.mainRoot]),
     ])
     if (forced.status === 'rejected') throw forced.reason
     const code = forced.value.has('generic-dev') || (marked.status === 'fulfilled' ? marked.value : undefined)
     if (code === undefined) throw marked.status === 'rejected' ? marked.reason : new Error('no answer')
     const kind: ProjectKind = { git: copy?.vcs === 'git', code }
+    // Any doubt about this directory leaves route agents every MCP server.
+    const every: ReadonlySet<string> = new Set([EVERY_SERVER])
     if (mixins.status === 'rejected') {
-      warn($, `could not tell which plugins apply in ${dir} (${reason(mixins.reason)}); offering every agent`)
-      return { kind, mixins: { ...everyMixin(true), 'generic-dev': code } }
+      warn($, `could not tell which plugins apply in ${dir} (${reason(mixins.reason)}); offering every agent and MCP server`)
+      return { kind, mixins: { ...everyMixin(true), 'generic-dev': code }, agentServers: every }
+    }
+    const doubt = [servers, marked].find((result): result is PromiseRejectedResult => result.status === 'rejected')
+    if (doubt !== undefined) {
+      warn($, `could not tell which MCP servers route agents need in ${dir} (${reason(doubt.reason)}); offering every one`)
     }
     const found = mixins.value
     const has = (mixin: Exclude<Mixin, 'generic-dev'>): boolean => forced.value.has(mixin) || found[mixin]
     return {
       kind,
       mixins: { 'generic-dev': code, javascript: has('javascript'), typescript: has('typescript'), hugo: has('hugo') },
+      agentServers: doubt === undefined && servers.status === 'fulfilled' ? servers.value : every,
     }
   } catch (err) {
-    warn($, `could not detect the project type of ${dir} (${reason(err)}); loading the instructions of every project type`)
+    warn($, `could not detect the project type of ${dir} (${reason(err)}); loading the instructions of every project type and hiding no agent or MCP server`)
     return everything()
   }
 }
@@ -182,7 +202,7 @@ async function detectNow($: Dollar, dir: string): Promise<Detection> {
  * subdirectory and a worktree included); code when a marker is in the directory or at the working copy's root, or
  * the directory's `.claude-mixins` names `generic-dev`; each other mixin by its markers there, or when
  * `.claude-mixins` names it. Any failure counts as every type and every mixin, so an error loads more instructions
- * and hides no agent. With `cache`, a directory is detected once until the cache is cleared; `fresh` detects again
+ * and hides no agent and no MCP server. With `cache`, a directory is detected once until the cache is cleared; `fresh` detects again
  * regardless and keeps the new answer, for the events that must see the directory as it is now (a sub-agent's
  * start, a session's start, clear or compact).
  */

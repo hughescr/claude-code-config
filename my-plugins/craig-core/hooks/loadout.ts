@@ -87,8 +87,15 @@ export type Mixin = (typeof MIXINS)[number]
 /** Which mixins apply in one directory. */
 export type MixinKind = Readonly<Record<Mixin, boolean>>
 
-/** Everything detection tells of one directory: its project types and the mixins that apply there. */
-export type Detection = { readonly kind: ProjectKind; readonly mixins: MixinKind }
+/**
+ * Everything detection tells of one directory: its project types, the mixins that apply there, and the MCP servers
+ * that its project's `.claude-mixins` leaves to route agents (`*`: every server).
+ */
+export type Detection = {
+  readonly kind: ProjectKind
+  readonly mixins: MixinKind
+  readonly agentServers: ReadonlySet<string>
+}
 
 /** A Hugo project's configuration, any one of these. */
 export const HUGO_CONFIG_FILES: readonly string[] = [
@@ -135,12 +142,61 @@ export const declaresTypescript = (text: string): boolean => {
   })
 }
 
+/**
+ * The MCP servers a route agent keeps in every code project: those that agents have called for code work (package
+ * advisories, library documentation, npm data). README.md, MCP servers and route agents, gives the evidence.
+ */
+export const CODING_SERVERS: readonly string[] = [
+  'plugin_generic-dev_DevTools',
+  // The same server as the desktop app names it.
+  'DevTools',
+  'plugin_javascript_nodejs-packages',
+]
+
+/** The tools the `tool.offer` hook looks at: those of an MCP server. */
+export const MCP_TOOL = /^mcp__/u
+
+/**
+ * True for a tool of an MCP server that the session is connected to: a connector or a server of the user's own (its
+ * provider is `mcp:<server>`), or a plugin's server (`mcp__plugin_<plugin>_<server>__`, its provider
+ * `<plugin>@<marketplace>`). Any other `mcp__` tool is one that a mod registered in the process, such as the tools a
+ * skill brings with it.
+ */
+export const isServerTool = (tool: string, provider: string): boolean => {
+  if (provider.startsWith('mcp:')) return true
+  const plugin = provider.replace(/@.*$/u, '').replace(/[^\w-]/gu, '_')
+  return tool.startsWith(`mcp__plugin_${plugin}_`)
+}
+
+/** Stands for every MCP server, in `.claude-mixins` (`mcp:*`) and in `Detection.agentServers`. */
+export const EVERY_SERVER = '*'
+
+/**
+ * The MCP servers a `.claude-mixins` file leaves to route agents: one `mcp:<server>` line each, the server spelled as
+ * in `mcp__<server>__<tool>`; `mcp:*` leaves every server. Comments and blanks are dropped as `parseMixins` does.
+ */
+export const parseAgentServers = (text: string): ReadonlySet<string> =>
+  new Set(
+    text
+      .split(/\r?\n/u)
+      .map(line => /^mcp:(.+)$/u.exec(line.replace(/#.*$/u, '').trim())?.[1]?.trim() ?? '')
+      .filter(server => server !== ''),
+  )
+
+/** True when a route agent in a code project keeps an MCP tool, given the servers its project names. */
+export const keepsMcpTool = (tool: string, servers: ReadonlySet<string>): boolean =>
+  servers.has(EVERY_SERVER) || [...CODING_SERVERS, ...servers].some(server => tool.startsWith(`mcp__${server}__`))
+
 /** Every mixin set to one value. */
 export const everyMixin = (value: boolean): MixinKind =>
   Object.fromEntries(MIXINS.map(mixin => [mixin, value])) as MixinKind
 
-/** What detection answers when it fails: every project type and every mixin, so an error hides and drops nothing. */
-export const everything = (): Detection => ({ kind: everyType(true), mixins: everyMixin(true) })
+/** What detection answers when it fails: every project type, mixin and MCP server, so an error hides and drops nothing. */
+export const everything = (): Detection => ({
+  kind: everyType(true),
+  mixins: everyMixin(true),
+  agentServers: new Set([EVERY_SERVER]),
+})
 
 /** The mixin whose plugin provides an agent type (`hugo:hugo-deployment` is hugo's); undefined for any other. */
 export const mixinOfAgent = (agent: string): Mixin | undefined => {

@@ -6,10 +6,10 @@ Code tab, the Claude app (chat and Cowork), and cloud sessions.
 | Part | Contents |
 |---|---|
 | `instructions/` | `COMMON-CLAUDE.md` (the global CLAUDE.md), `MAIN-CLAUDE.md` (main session), `SUBAGENT-CLAUDE.md` (sub-agents), `ROUTING.md` (the routing and pairing tables), `GIT.md`, `GIT-MAIN.md` (git repositories), `CODE.md`, `CODE-MAIN.md`, `CODE-SUBAGENT.md` (code projects), and `budget.json` (their character budgets). Each rule lives in exactly one file. |
-| `hooks/` | The hooks module `register.ts` (with `load.ts` and `loadout.ts`), which loads the instructions, checks every Agent call's route and effort, and hides the mixin plugins' agents where they do not apply; `inject-instructions.sh`, the SessionStart fallback for sessions without mods; `clean-session-env.sh`, run at SessionEnd. Command hooks run only at session start and end. |
+| `hooks/` | The hooks module `register.ts` (with `load.ts` and `loadout.ts`), which loads the instructions, checks every Agent call's route and effort, hides the mixin plugins' agents where they do not apply, and hides connector tools from route agents in code projects; `inject-instructions.sh`, the SessionStart fallback for sessions without mods; `clean-session-env.sh`, run at SessionEnd. Command hooks run only at session start and end. |
 | `agents/` | The Claude route agents (`opus`, `sonnet`, `haiku`, `fable`: one per model, pinning the model and no effort) and `craig-core:project-steward` (pins both). Plugin agents are namespaced: `subagent_type: "craig-core:sonnet", effort: "high"`. |
 | `skills/` | `my-writing-style` (invoked as `craig-core:my-writing-style`), `routing-refresh` (Craig runs `/routing-refresh`; its `EVIDENCE.md` holds the facts behind the routes and the rarer routing rows), and `gpt-briefing` (how to brief `gpt-sol` and `gpt-astra`; MAIN-CLAUDE.md tells the orchestrator to load it before the first brief to either model). |
-| `tests/` | `instructions.test.ts` (instructions, `.claude-mixins` and the mixin agents) and `route-effort.test.ts` (the module, under `claude plugin test`), `budget.ts` (the instruction budgets, under bun) and `budget.test.sh` (its checks of a broken budget file), `inject-instructions.test.sh`, `routes.test.sh` (the route list against the agent files and ROUTING.md), `clean-session-env.test.sh`. |
+| `tests/` | `instructions.test.ts` (instructions, `.claude-mixins` and the mixin agents) and `route-effort.test.ts` and the other `*.test.ts` files (the module, under `claude plugin test`), `budget.ts` (the instruction budgets, under bun) and `budget.test.sh` (its checks of a broken budget file), `inject-instructions.test.sh`, `routes.test.sh` (the route list against the agent files and ROUTING.md), `clean-session-env.test.sh`. |
 
 The cross-family route agents (`gpt-*`, `deepseek-*`) are not here: they live in `~/.claude/agents/` on Craig's Mac,
 because they only work through the local utraque proxy. ROUTING.md's Route availability rule says when they may be
@@ -70,6 +70,8 @@ use time, so an edited file reaches the next conversation without a reload.
 - `tool.call` (matcher `Agent`) checks the route calling convention; see Route effort enforcement below.
 - `agent.offer` (agent types named `generic-dev:*`, `javascript:*`, `typescript:*`, `hugo:*`) hides a mixin plugin's
   agent types where that mixin does not apply in the session root; see Mixin agents below.
+- `tool.offer` (tools named `mcp__*`, a loop's list only) hides connector tools from route agents in a code project; see
+  MCP servers and route agents below.
 - A project's own file is read only when it is a regular file of at most 16,384 bytes (`PROJECT_FILE_LIMIT`) that
   lands inside the project's `.claude` folder, itself inside the project; a link to the plugin's own file is skipped.
   Otherwise one line names it and says why; only a file that is merely too large is offered for reading. Both loaders
@@ -119,6 +121,32 @@ names ignored) makes each mixin it names apply there. The `agent.offer` hook (`M
 dispatch; an offer to resume an agent is never refused. When detection fails (a `package.json` or `.claude-mixins` over 1 MiB
 counts, as it is never read in part), or the hook fails, every mixin agent is offered. A sub-agent's listing is judged by the session root too. Skills cannot be hidden, so the mixins' skills are
 listed in every session.
+
+## MCP servers and route agents
+
+A sub-agent inherits every MCP server of its session (the claude.ai connectors, the user's own servers, the plugins'),
+and re-reads their tool names on every request. When the folder that an agent of `ROUTE_AGENTS` starts in is a code
+project (the detection above, on the agent's own folder), it is shown only the MCP tools of:
+
+- `CODING_SERVERS` in `hooks/loadout.ts`: DevTools (generic-dev) and nodejs-packages (javascript). Session transcripts
+  show route agents calling DevTools for package advisories and library documentation in November 2026, and workflow
+  agents calling nodejs-packages in July. In the month to 22 December no sub-agent called either; they stay because
+  they cost about a dozen tool names;
+- the servers that `.claude-mixins`, in that folder, at its repository root or in a worktree's main checkout, names: one
+  `mcp:<server>` line each,
+  spelled as in `mcp__<server>__<tool>`, such as `mcp:claude_ai_alphaXiv`. `mcp:*` keeps every server.
+
+Tools that are named `mcp__*` but come from a mod in the process, not from a server, stay too (`isServerTool`): a skill
+can bring some with it, as `plugin-authoring` does.
+
+The main session, every other agent type and agents in folders that are no code project keep everything. The answer is
+taken once, when the agent starts, and holds to its end, so a file that changes later cannot take a tool away. When any
+part of the detection fails, or the hook does, nothing is hidden and the log says so. This saves context; it is no
+access control: only the list is shaped and no call is refused, but ToolSearch does not find a hidden tool, so a model
+cannot normally call it. An agent that a route agent starts is judged by its own type and folder.
+
+The module never touches the servers' **instructions**. Claude Code (seen live in 2.1.356) sends an agent the instructions
+of the servers whose tools it is offered, and of no other, so tools and instructions stay in step by themselves.
 
 ## Route effort enforcement
 

@@ -1,14 +1,20 @@
 import type { EngineInterface, InstructionFile, Register } from 'claude-code'
 import {
   COMMON_FILE,
+  type Detection,
+  MCP_TOOL,
   MIXIN_AGENT,
   type ProjectKind,
   RECOVERY,
+  ROUTE_AGENTS,
   ROUTING_FILE,
   composeStart,
   contextFiles,
   everyType,
+  everything,
   isFallback,
+  isServerTool,
+  keepsMcpTool,
   mixinOfAgent,
   routeCallProblem,
   routingPathLine,
@@ -50,6 +56,9 @@ import {
  * - `tool.call` (Agent): denies a route agent called with `model`, or without `effort` on the CLI (cli/sdk-cli).
  * - `agent.offer`: hides the agent types of a mixin plugin (generic-dev, javascript, typescript, hugo) where that
  *   mixin does not apply in the session root; on any error it offers them.
+ * - `tool.offer` (MCP tools, a loop's list only): a route agent whose own directory is a code project is shown only the coding servers'
+ *   tools and those of the servers that the project's `.claude-mixins` names; on any error it is shown them all. The
+ *   servers' instructions are not touched: the engine sends those of the servers whose tools the agent is offered.
  *
  * A hook that fails is skipped by the engine. Each `.catch` handler keeps what the hooks beneath it answered and adds
  * a short notice that names the files to read, so a failure never leaves a conversation without the instructions
@@ -155,11 +164,19 @@ export const register: Register = on => {
     return { ...below, additionalContext: [...contexts, RECOVERY.main(instructionsDir($))] }
   })
 
+  // What each sub-agent's own directory was when it started. Its MCP tools are judged by this one answer to its end:
+  // another agent's start, a new turn or a changed file must not hide a tool that it was told it has.
+  const agentDetections = new Map<string, Promise<Detection>>()
+  /** The sub-agents whose hidden MCP tools the log already names. */
+  const toldHidden = new Set<string>()
+
   on('classic.SubagentStart', async ($, e, next) => {
+    // Fresh: a marker may have appeared since the turn started. Kept before anything is awaited.
+    const found = detection($, e.cwd, state.cache, true)
+    agentDetections.set(e.agent_id, found)
     const below = await next(e)
     const root = await $.session.root()
-    // Fresh: a marker may have appeared since the turn started.
-    const here = await detect($, e.cwd, state.cache, true)
+    const here = (await found).kind
     if (e.cwd === root) askIfChanged($, state, here, `SubagentStart ${e.agent_id}`)
     // Only what a completed prompt.context answer holds is left out; while that is unknown, nothing is.
     const session = state.delivered ?? everyType(false)
@@ -214,6 +231,36 @@ export const register: Register = on => {
   }).catch(($, e, next) => {
     // Fail open: a broken check must not take agents away.
     warnQuietly($, `could not tell whether ${e.agent} applies here, so it is offered`)
+    return next(e)
+  })
+
+  // Every sub-agent inherits every MCP server of the session and re-reads the tool names on every request. Only the
+  // list is shaped, never a call: a tool that was shown must keep working.
+  on('tool.offer', { tool: MCP_TOOL, for: 'list' }, async ($, e, next) => {
+    const offer = await next(e)
+    if (e.agentId === undefined || !offer.isOffered || !ROUTE_AGENTS.includes(e.subagentType ?? '')) return offer
+    // A skill's own tools must stay: a brief may name the skill.
+    if (!isServerTool(e.tool, e.provider.plugin)) return offer
+    let found = agentDetections.get(e.agentId)
+    if (found === undefined) {
+      // Its start was not seen (the module was loaded again since): inside this hook the directory is the agent's own.
+      found = $.session.cwd().then(dir => detection($, dir)).catch(() => {
+        warnQuietly($, `could not tell where ${e.subagentType ?? 'an agent'} ${e.agentId ?? ''} runs, so it is offered every MCP tool`)
+        return everything()
+      })
+      agentDetections.set(e.agentId, found)
+    }
+    const { kind, agentServers } = await found
+    if (!kind.code || keepsMcpTool(e.tool, agentServers)) return offer
+    if (!toldHidden.has(e.agentId)) {
+      toldHidden.add(e.agentId)
+      const named = agentServers.size === 0 ? 'none' : [...agentServers].join(',')
+      debug($, `tool.offer ${e.subagentType} ${e.agentId}: MCP tools hidden; servers the project names: ${named}`)
+    }
+    return { ...offer, isOffered: false }
+  }).catch(($, e, next) => {
+    // Fail open: a broken check must not take tools away.
+    warnQuietly($, `could not tell whether ${e.subagentType ?? 'this agent'} needs ${e.tool}, so it is offered`)
     return next(e)
   })
 
