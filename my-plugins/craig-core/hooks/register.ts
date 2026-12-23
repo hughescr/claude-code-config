@@ -3,7 +3,6 @@ import {
   COMMON_FILE,
   type Detection,
   MCP_TOOL,
-  MIXIN_AGENT,
   type ProjectKind,
   RECOVERY,
   ROUTE_AGENTS,
@@ -15,7 +14,6 @@ import {
   isFallback,
   isServerTool,
   keepsMcpTool,
-  mixinOfAgent,
   routeCallProblem,
   routingPathLine,
   startFiles,
@@ -57,10 +55,8 @@ import { isClaudeRoute, shortenSkillList } from './skills'
  * - `prompt.attachment` (`skill_listing`): a Claude route agent gets the skill list as names, with few descriptions; it
  *   keeps the Skill tool and every skill. On any doubt it gets the engine's list.
  * - `tool.call` (Agent): denies a route agent called with `model`, or without `effort` on the CLI (cli/sdk-cli).
- * - `agent.offer`: hides the agent types of a mixin plugin (generic-dev, javascript, typescript, hugo) where that
- *   mixin does not apply in the session root; on any error it offers them.
- * - `tool.offer` (MCP tools, a loop's list only): a route agent whose own directory is a code project is shown only the coding servers'
- *   tools and those of the servers that the project's `.claude-mixins` names; on any error it is shown them all. The
+ * - `tool.offer` (MCP tools, a loop's list only): a route agent whose own directory is a code project is shown only
+ *   the tools of the servers that the project's `.claude-mixins` names; on any error it is shown them all. The
  *   servers' instructions are not touched: the engine sends those of the servers whose tools the agent is offered.
  *
  * A hook that fails is skipped by the engine. Each `.catch` handler keeps what the hooks beneath it answered and adds
@@ -247,23 +243,6 @@ export const register: Register = on => {
   }).catch(($, e, next) => {
     // A broken check must not block all delegation: the call goes on, and the failure is told.
     warnQuietly($, 'the route-and-effort check failed, so this Agent call was not checked')
-    return next(e)
-  })
-
-  // The mixin plugins load in every session; an agent type of one is offered only where that mixin applies, judged
-  // by the session root. An offer to resume an agent is never refused. Skills cannot be hidden this way.
-  on('agent.offer', { agent: MIXIN_AGENT }, async ($, e, next) => {
-    const mixin = mixinOfAgent(e.agent)
-    const offer = await next(e)
-    if (mixin === undefined || !offer.isOffered || e.agentId !== undefined) return offer
-    const root = await $.session.root()
-    const { mixins } = await detection($, root, state.cache)
-    if (mixins[mixin]) return offer
-    debug($, `agent.offer ${e.agent}: hidden, ${mixin} does not apply in ${root}`)
-    return { isOffered: false }
-  }).catch(($, e, next) => {
-    // Fail open: a broken check must not take agents away.
-    warnQuietly($, `could not tell whether ${e.agent} applies here, so it is offered`)
     return next(e)
   })
 

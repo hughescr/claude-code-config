@@ -6,10 +6,10 @@ Code tab, the Claude app (chat and Cowork), and cloud sessions.
 | Part | Contents |
 |---|---|
 | `instructions/` | `COMMON-CLAUDE.md` (the global CLAUDE.md), `MAIN-CLAUDE.md` (main session), `SUBAGENT-CLAUDE.md` (sub-agents), `ROUTING.md` (the routing and pairing tables), `GIT.md`, `GIT-MAIN.md` (git repositories), `CODE.md`, `CODE-MAIN.md`, `CODE-SUBAGENT.md` (code projects), and `budget.json` (their character budgets). Each rule lives in exactly one file. |
-| `hooks/` | The hooks module `register.ts` (with `load.ts` and `loadout.ts`), which loads the instructions, checks every Agent call's route and effort, hides the mixin plugins' agents where they do not apply, and hides connector tools from route agents in code projects; `inject-instructions.sh`, the SessionStart fallback for sessions without mods; `clean-session-env.sh`, run at SessionEnd. Command hooks run only at session start and end. |
+| `hooks/` | The hooks module `register.ts` (with `load.ts` and `loadout.ts`), which loads the instructions, checks every Agent call's route and effort, and hides MCP tools from route agents in code projects; `inject-instructions.sh`, the SessionStart fallback for sessions without mods; `clean-session-env.sh`, run at SessionEnd. Command hooks run only at session start and end. |
 | `agents/` | The Claude route agents (`opus`, `sonnet`, `haiku`, `fable`: one per model, pinning the model and no effort) and `craig-core:project-steward` (pins both). Plugin agents are namespaced: `subagent_type: "craig-core:sonnet", effort: "high"`. |
 | `skills/` | `my-writing-style` (invoked as `craig-core:my-writing-style`), `routing-refresh` (Craig runs `/routing-refresh`; its `EVIDENCE.md` holds the facts behind the routes and the rarer routing rows), and `gpt-briefing` (how to brief `gpt-sol` and `gpt-astra`; MAIN-CLAUDE.md tells the orchestrator to load it before the first brief to either model). |
-| `tests/` | `instructions.test.ts` (instructions, `.claude-mixins` and the mixin agents) and `route-effort.test.ts` and the other `*.test.ts` files (the module, under `claude plugin test`), `budget.ts` (the instruction budgets, under bun) and `budget.test.sh` (its checks of a broken budget file), `inject-instructions.test.sh`, `routes.test.sh` (the route list against the agent files and ROUTING.md), `clean-session-env.test.sh`. |
+| `tests/` | `instructions.test.ts` (instructions and project detection), `agent-tools.test.ts` (the MCP servers of route agents), `route-effort.test.ts` and the other `*.test.ts` files (the module, under `claude plugin test`), `budget.ts` (the instruction budgets, under bun) and `budget.test.sh` (its checks of a broken budget file), `inject-instructions.test.sh`, `routes.test.sh` (the route list against the agent files and ROUTING.md), `clean-session-env.test.sh`. |
 
 The cross-family route agents (`gpt-*`, `deepseek-*`) are not here: they live in `~/.claude/agents/` on Craig's Mac,
 because they only work through the local utraque proxy. ROUTING.md's Route availability rule says when they may be
@@ -32,13 +32,19 @@ Each file is loaded only for the role and project type it applies to:
 A git repository is any folder `$.vcs.detect` places in a git working copy (a subdirectory or a worktree too). A code
 project has a marker file in the folder or at the repository root: `package.json`, `tsconfig.json`, `Cargo.toml`,
 `go.mod`, `Package.swift`, `*.xcodeproj`, `CMakeLists.txt`, `compile_commands.json`, `pyproject.toml`, `deno.json`
-or `bunfig.toml` (a directory of one of those names does not count), or the folder's own `.claude-mixins` file names
-`generic-dev`. The fixed names are checked all at once and the first hit answers; a folder is listed only to look for
+or `bunfig.toml` (a directory of one of those names does not count), or the folder's own `.claude-mixins` file has the
+line `code`. The fixed names are checked all at once and the first hit answers; a folder is listed only to look for
 `*.xcodeproj`. Within a turn a folder is detected once, except
 that a sub-agent's start and a session's start, clear or compaction detect afresh and keep that answer for the
 rebuilt `prompt.context`. When detection fails, the folder counts as both, so an
 error loads more, never less. For the main session the folder is always the session's project root
 (`$.session.root()`), never the shell's current directory.
+
+`.claude-mixins` holds one entry per line; `#` starts a comment and blanks around an entry are dropped. craig-core reads
+two kinds: `code` (`generic-dev` is accepted as an older spelling), which counts only in the folder's own file, and
+`mcp:<server>` (see MCP servers and route agents below). It ignores every other line; the `typescript` and `hugo`
+plugins read the same file for their own names. A folder's own file that cannot be read, or is over 1 MiB, makes
+detection fail.
 
 The hooks module (`hooks/register.ts`) does the loading. It reads every file from this plugin's `instructions/` at
 use time, so an edited file reaches the next conversation without a reload.
@@ -70,9 +76,7 @@ use time, so an edited file reaches the next conversation without a reload.
 - `prompt.attachment` (`skill_listing`) shortens the skill list of the Claude route agents; see Skill list of the Claude
   route agents below.
 - `tool.call` (matcher `Agent`) checks the route calling convention; see Route effort enforcement below.
-- `agent.offer` (agent types named `generic-dev:*`, `javascript:*`, `typescript:*`, `hugo:*`) hides a mixin plugin's
-  agent types where that mixin does not apply in the session root; see Mixin agents below.
-- `tool.offer` (tools named `mcp__*`, a loop's list only) hides connector tools from route agents in a code project; see
+- `tool.offer` (tools named `mcp__*`, a loop's list only) hides MCP tools from route agents in a code project; see
   MCP servers and route agents below.
 - A project's own file is read only when it is a regular file of at most 16,384 bytes (`PROJECT_FILE_LIMIT`) that
   lands inside the project's `.claude` folder, itself inside the project; a link to the plugin's own file is skipped.
@@ -110,33 +114,13 @@ other plugin's SessionStart text. The script is POSIX `sh` with no `jq`, so it r
 checks every component against it and prints the whole table, worst case included. The budget is deliberate: to add a
 rule, cut one, or raise the number in the same commit and say why in the commit message.
 
-## Mixin agents
-
-`~/.claude/settings.json` enables the mixin plugins `generic-dev`, `javascript`, `typescript` and `hugo` in every
-session. The same detection that loads the instructions (same folders, same per-turn cache, all checks at once)
-tells which of them apply in the session root: `generic-dev` in a code project, `javascript` where `package.json` is,
-`typescript` where `tsconfig.json` is or `package.json` declares a `typescript` dependency or devDependency, `hugo`
-where `hugo.toml`, `hugo/hugo.toml`, `config/_default/hugo.toml` or `config/_default/config.toml` is, each in the
-folder or at its repository root. The folder's own `.claude-mixins` (one name per line, `#` starts a comment, other
-names ignored) makes each mixin it names apply there. The `agent.offer` hook (`MIXIN_AGENT` and `mixinOfAgent` in
-`hooks/loadout.ts`) keeps the agent types of a mixin that does not apply out of the agent listing and refuses their
-dispatch; an offer to resume an agent is never refused. When detection fails (a `package.json` or `.claude-mixins` over 1 MiB
-counts, as it is never read in part), or the hook fails, every mixin agent is offered. A sub-agent's listing is judged by the session root too. Skills cannot be hidden, so the mixins' skills are
-listed in every session.
-
 ## MCP servers and route agents
 
 A sub-agent inherits every MCP server of its session (the claude.ai connectors, the user's own servers, the plugins'),
 and re-reads their tool names on every request. When the folder that an agent of `ROUTE_AGENTS` starts in is a code
-project (the detection above, on the agent's own folder), it is shown only the MCP tools of:
-
-- `CODING_SERVERS` in `hooks/loadout.ts`: DevTools (generic-dev) and nodejs-packages (javascript). Session transcripts
-  show route agents calling DevTools for package advisories and library documentation in November 2026, and workflow
-  agents calling nodejs-packages in July. In the month to 22 December no sub-agent called either; they stay because
-  they cost about a dozen tool names;
-- the servers that `.claude-mixins`, in that folder, at its repository root or in a worktree's main checkout, names: one
-  `mcp:<server>` line each,
-  spelled as in `mcp__<server>__<tool>`, such as `mcp:claude_ai_alphaXiv`. `mcp:*` keeps every server.
+project (the detection above, on the agent's own folder), it is shown only the MCP tools of the servers that
+`.claude-mixins`, in that folder, at its repository root or in a worktree's main checkout, names: one `mcp:<server>`
+line each, spelled as in `mcp__<server>__<tool>`, such as `mcp:claude_ai_alphaXiv`. `mcp:*` keeps every server.
 
 Tools that are named `mcp__*` but come from a mod in the process, not from a server, stay too (`isServerTool`): a skill
 can bring some with it, as `plugin-authoring` does.

@@ -75,83 +75,31 @@ export const CODE_MARKER_FILES: readonly string[] = [
 export const CODE_MARKER_DIR_SUFFIX = '.xcodeproj'
 
 /**
- * The mixin plugins of this marketplace, which load in every session; each applies only in its own kind of project.
- * `generic-dev` applies in a code project (the same detection as `CODE.md`), `javascript` where `package.json` is,
- * `typescript` where `tsconfig.json` is or `package.json` declares a `typescript` dependency, and `hugo` where a Hugo
- * configuration is. Where a mixin does not apply, its agent types are not offered.
- */
-export const MIXINS = ['generic-dev', 'javascript', 'typescript', 'hugo'] as const
-
-export type Mixin = (typeof MIXINS)[number]
-
-/** Which mixins apply in one directory. */
-export type MixinKind = Readonly<Record<Mixin, boolean>>
-
-/**
- * Everything detection tells of one directory: its project types, the mixins that apply there, and the MCP servers
- * that its project's `.claude-mixins` leaves to route agents (`*`: every server).
+ * Everything detection tells of one directory: its project types, and the MCP servers that its project's
+ * `.claude-mixins` leaves to route agents (`*`: every server).
  */
 export type Detection = {
   readonly kind: ProjectKind
-  readonly mixins: MixinKind
   readonly agentServers: ReadonlySet<string>
 }
 
-/** A Hugo project's configuration, any one of these. */
-export const HUGO_CONFIG_FILES: readonly string[] = [
-  'hugo.toml',
-  'hugo/hugo.toml',
-  'config/_default/hugo.toml',
-  'config/_default/config.toml',
-]
-
-/** The file in a session's directory that makes mixins apply there, whatever its markers say. */
+/**
+ * A project's own file with one entry per line. craig-core reads two kinds: a line of `CODE_NAMES`, and
+ * `mcp:<server>`. Other plugins read the same file for their own names, so any other line is ignored.
+ */
 export const MIXINS_FILE = '.claude-mixins'
 
-/** The largest `.claude-mixins` or `package.json` read, in bytes; a larger one counts as unreadable, never read in part. */
-export const SMALL_FILE_LIMIT = 1_048_576
+/** The largest `.claude-mixins` read, in bytes; a larger one counts as unreadable, never read in part. */
+export const MIXINS_FILE_LIMIT = 1_048_576
 
-/**
- * The mixins a `.claude-mixins` file names: one name per line, `#` starts a comment, blanks around a name are
- * dropped. A name that is not one of `MIXINS` is ignored.
- */
-export const parseMixins = (text: string): ReadonlySet<Mixin> => {
-  const names = text.split(/\r?\n/u).map(line => line.replace(/#.*$/u, '').trim())
-  return new Set(MIXINS.filter(mixin => names.includes(mixin)))
-}
+/** The lines that make a directory a code project, whatever its markers say; `generic-dev` is the older spelling. */
+const CODE_NAMES: readonly string[] = ['code', 'generic-dev']
 
-/**
- * True when a `package.json` text declares `typescript` in `dependencies` or `devDependencies` (any value but null
- * or false, as `jq '.devDependencies.typescript // .dependencies.typescript'` reads it). Text that is not JSON
- * declares nothing.
- */
-export const declaresTypescript = (text: string): boolean => {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(text.replace(/^\uFEFF/u, ''))
-  } catch {
-    return false
-  }
-  if (typeof parsed !== 'object' || parsed === null) return false
-  const record = parsed as Record<string, unknown>
-  return ['devDependencies', 'dependencies'].some(key => {
-    const deps = record[key]
-    if (typeof deps !== 'object' || deps === null) return false
-    const value = (deps as Record<string, unknown>)['typescript']
-    return value !== undefined && value !== null && value !== false
-  })
-}
+/** The entries of a `.claude-mixins` file: one per line, `#` starts a comment, blanks around an entry are dropped. */
+const mixinsEntries = (text: string): string[] => text.split(/\r?\n/u).map(line => line.replace(/#.*$/u, '').trim())
 
-/**
- * The MCP servers a route agent keeps in every code project: those that agents have called for code work (package
- * advisories, library documentation, npm data). README.md, MCP servers and route agents, gives the evidence.
- */
-export const CODING_SERVERS: readonly string[] = [
-  'plugin_generic-dev_DevTools',
-  // The same server as the desktop app names it.
-  'DevTools',
-  'plugin_javascript_nodejs-packages',
-]
+/** True when a `.claude-mixins` text makes its directory a code project. */
+export const namesCode = (text: string): boolean => mixinsEntries(text).some(entry => CODE_NAMES.includes(entry))
 
 /** The tools the `tool.offer` hook looks at: those of an MCP server. */
 export const MCP_TOOL = /^mcp__/u
@@ -173,39 +121,21 @@ export const EVERY_SERVER = '*'
 
 /**
  * The MCP servers a `.claude-mixins` file leaves to route agents: one `mcp:<server>` line each, the server spelled as
- * in `mcp__<server>__<tool>`; `mcp:*` leaves every server. Comments and blanks are dropped as `parseMixins` does.
+ * in `mcp__<server>__<tool>`; `mcp:*` leaves every server.
  */
 export const parseAgentServers = (text: string): ReadonlySet<string> =>
   new Set(
-    text
-      .split(/\r?\n/u)
-      .map(line => /^mcp:(.+)$/u.exec(line.replace(/#.*$/u, '').trim())?.[1]?.trim() ?? '')
+    mixinsEntries(text)
+      .map(entry => /^mcp:(.+)$/u.exec(entry)?.[1]?.trim() ?? '')
       .filter(server => server !== ''),
   )
 
 /** True when a route agent in a code project keeps an MCP tool, given the servers its project names. */
 export const keepsMcpTool = (tool: string, servers: ReadonlySet<string>): boolean =>
-  servers.has(EVERY_SERVER) || [...CODING_SERVERS, ...servers].some(server => tool.startsWith(`mcp__${server}__`))
+  servers.has(EVERY_SERVER) || [...servers].some(server => tool.startsWith(`mcp__${server}__`))
 
-/** Every mixin set to one value. */
-export const everyMixin = (value: boolean): MixinKind =>
-  Object.fromEntries(MIXINS.map(mixin => [mixin, value])) as MixinKind
-
-/** What detection answers when it fails: every project type, mixin and MCP server, so an error hides and drops nothing. */
-export const everything = (): Detection => ({
-  kind: everyType(true),
-  mixins: everyMixin(true),
-  agentServers: new Set([EVERY_SERVER]),
-})
-
-/** The mixin whose plugin provides an agent type (`hugo:hugo-deployment` is hugo's); undefined for any other. */
-export const mixinOfAgent = (agent: string): Mixin | undefined => {
-  const plugin = agent.slice(0, Math.max(agent.indexOf(':'), 0))
-  return MIXINS.find(mixin => mixin === plugin)
-}
-
-/** The agent types `agent.offer` looks at: those of a mixin plugin. */
-export const MIXIN_AGENT = /^(?:generic-dev|javascript|typescript|hugo):/u
+/** What detection answers when it fails: every project type and MCP server, so an error hides and drops nothing. */
+export const everything = (): Detection => ({ kind: everyType(true), agentServers: new Set([EVERY_SERVER]) })
 
 /** One directory entry, as `$.fs.list` gives it (only the fields detection reads). */
 export type Entry = { readonly name: string; readonly kind: 'file' | 'dir' | 'other' }

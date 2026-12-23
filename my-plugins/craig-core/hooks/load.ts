@@ -10,28 +10,23 @@ import {
   COMMON_FILE,
   type Detection,
   EVERY_SERVER,
-  HUGO_CONFIG_FILES,
   INSTRUCTIONS_DIR,
   MIXINS_FILE,
-  type Mixin,
-  type MixinKind,
+  MIXINS_FILE_LIMIT,
   PROJECT_FILE,
   PROJECT_FILE_LIMIT,
   PROJECT_TYPE_NAMES,
   type ProjectKind,
   type Role,
-  SMALL_FILE_LIMIT,
   availabilityLine,
-  declaresTypescript,
   effortLine,
-  everyMixin,
   everything,
   fileHeader,
   firstTrue,
   isCrossFamilyAgentFile,
   isXcodeProject,
+  namesCode,
   parseAgentServers,
-  parseMixins,
   projectSection,
   projectSkipped,
   sameText,
@@ -108,46 +103,24 @@ async function hasCodeMarker($: Dollar, dirs: readonly string[]): Promise<boolea
   return listings.some(entries => entries.some(isXcodeProject))
 }
 
-/** True when any of `names` is a marker file in any of `dirs`; all are checked at once. */
-async function hasAnyFile($: Dollar, dirs: readonly string[], names: readonly string[]): Promise<boolean> {
-  const checks = await Promise.all(dirs.flatMap(dir => names.map(name => isMarkerFile($, `${dir}/${name}`))))
-  return checks.some(Boolean)
-}
-
 /**
- * A small marker file's text; undefined when there is none. Rejects for a file over `SMALL_FILE_LIMIT`, which is
- * never read in part, so detection fails as a whole.
+ * The text of a directory's own `.claude-mixins`; undefined when there is none. Rejects when it cannot be read or is
+ * over `MIXINS_FILE_LIMIT`: such a file is never read in part.
  */
-async function readSmallMarker($: Dollar, path: string): Promise<string | undefined> {
+async function readMixinsFile($: Dollar, dir: string): Promise<string | undefined> {
+  const path = `${dir}/${MIXINS_FILE}`
   if (!(await $.fs.exists(path))) return undefined
   const stat = await $.fs.stat(path)
   if (stat.kind === 'dir') return undefined
-  if (stat.size > SMALL_FILE_LIMIT) throw new Error(`${path} is over ${SMALL_FILE_LIMIT} bytes`)
+  if (stat.size > MIXINS_FILE_LIMIT) throw new Error(`${path} is over ${MIXINS_FILE_LIMIT} bytes`)
   const text = await $.fs.read(path)
   return typeof text === 'string' ? text : ''
 }
 
-/** True when a `package.json` in one of `dirs` declares a `typescript` dependency. */
-async function declaresTypescriptIn($: Dollar, dirs: readonly string[]): Promise<boolean> {
-  const texts = await Promise.all(dirs.map(dir => readSmallMarker($, `${dir}/package.json`)))
-  return texts.some(text => text !== undefined && declaresTypescript(text))
-}
-
-/** The mixins JavaScript, TypeScript and Hugo, by their marker files in any of `dirs`. */
-async function markedMixins($: Dollar, dirs: readonly string[]): Promise<Omit<MixinKind, 'generic-dev'>> {
-  const [javascript, tsconfig, tsDependency, hugo] = await Promise.all([
-    hasAnyFile($, dirs, ['package.json']),
-    hasAnyFile($, dirs, ['tsconfig.json']),
-    declaresTypescriptIn($, dirs),
-    hasAnyFile($, dirs, HUGO_CONFIG_FILES),
-  ])
-  return { javascript, typescript: tsconfig || tsDependency, hugo }
-}
-
-/** The mixins the directory's own `.claude-mixins` file names; none when it has no such file. */
-async function forcedMixins($: Dollar, dir: string): Promise<ReadonlySet<Mixin>> {
-  const text = await readSmallMarker($, `${dir}/${MIXINS_FILE}`)
-  return text === undefined ? new Set() : parseMixins(text)
+/** True when the directory's own `.claude-mixins` makes it a code project. */
+async function isForcedCode($: Dollar, dir: string): Promise<boolean> {
+  const text = await readMixinsFile($, dir)
+  return text !== undefined && namesCode(text)
 }
 
 /**
@@ -156,7 +129,7 @@ async function forcedMixins($: Dollar, dir: string): Promise<ReadonlySet<Mixin>>
  * track: another file can only keep more.
  */
 async function namedServers($: Dollar, dirs: readonly string[]): Promise<ReadonlySet<string>> {
-  const texts = await Promise.all(dirs.map(dir => readSmallMarker($, `${dir}/${MIXINS_FILE}`)))
+  const texts = await Promise.all(dirs.map(dir => readMixinsFile($, dir)))
   return new Set(texts.flatMap(text => (text === undefined ? [] : [...parseAgentServers(text)])))
 }
 
@@ -164,45 +137,32 @@ async function detectNow($: Dollar, dir: string): Promise<Detection> {
   try {
     const copy = await $.vcs.detect({ path: dir })
     const dirs = copy !== null && copy.root !== dir ? [dir, copy.root] : [dir]
-    const [forced, marked, mixins, servers] = await Promise.allSettled([
-      forcedMixins($, dir),
+    const [forced, marked, servers] = await Promise.allSettled([
+      isForcedCode($, dir),
       hasCodeMarker($, dirs),
-      markedMixins($, dirs),
       namedServers($, copy?.mainRoot == null || dirs.includes(copy.mainRoot) ? dirs : [...dirs, copy.mainRoot]),
     ])
     if (forced.status === 'rejected') throw forced.reason
-    const code = forced.value.has('generic-dev') || (marked.status === 'fulfilled' ? marked.value : undefined)
-    if (code === undefined) throw marked.status === 'rejected' ? marked.reason : new Error('no answer')
+    if (!forced.value && marked.status === 'rejected') throw marked.reason
+    const code = forced.value || (marked.status === 'fulfilled' && marked.value)
     const kind: ProjectKind = { git: copy?.vcs === 'git', code }
+    if (marked.status === 'fulfilled' && servers.status === 'fulfilled') return { kind, agentServers: servers.value }
     // Any doubt about this directory leaves route agents every MCP server.
-    const every: ReadonlySet<string> = new Set([EVERY_SERVER])
-    if (mixins.status === 'rejected') {
-      warn($, `could not tell which plugins apply in ${dir} (${reason(mixins.reason)}); offering every agent and MCP server`)
-      return { kind, mixins: { ...everyMixin(true), 'generic-dev': code }, agentServers: every }
-    }
     const doubt = [servers, marked].find((result): result is PromiseRejectedResult => result.status === 'rejected')
-    if (doubt !== undefined) {
-      warn($, `could not tell which MCP servers route agents need in ${dir} (${reason(doubt.reason)}); offering every one`)
-    }
-    const found = mixins.value
-    const has = (mixin: Exclude<Mixin, 'generic-dev'>): boolean => forced.value.has(mixin) || found[mixin]
-    return {
-      kind,
-      mixins: { 'generic-dev': code, javascript: has('javascript'), typescript: has('typescript'), hugo: has('hugo') },
-      agentServers: doubt === undefined && servers.status === 'fulfilled' ? servers.value : every,
-    }
+    warn($, `could not tell which MCP servers route agents need in ${dir} (${reason(doubt?.reason)}); offering every one`)
+    return { kind, agentServers: new Set([EVERY_SERVER]) }
   } catch (err) {
-    warn($, `could not detect the project type of ${dir} (${reason(err)}); loading the instructions of every project type and hiding no agent or MCP server`)
+    warn($, `could not detect the project type of ${dir} (${reason(err)}); loading the instructions of every project type and hiding no MCP server`)
     return everything()
   }
 }
 
 /**
- * Detects a directory, project types and mixins at once. Git when `$.vcs.detect` finds a git working copy (a
- * subdirectory and a worktree included); code when a marker is in the directory or at the working copy's root, or
- * the directory's `.claude-mixins` names `generic-dev`; each other mixin by its markers there, or when
- * `.claude-mixins` names it. Any failure counts as every type and every mixin, so an error loads more instructions
- * and hides no agent and no MCP server. With `cache`, a directory is detected once until the cache is cleared; `fresh` detects again
+ * Detects a directory: its project types, and the MCP servers its project leaves to route agents. Git when
+ * `$.vcs.detect` finds a git working copy (a subdirectory and a worktree included); code when a marker is in the
+ * directory or at the working copy's root, or the directory's own `.claude-mixins` has the line `code`. When the
+ * project type cannot be told, the directory counts as every type and hides no MCP server, so an error loads more
+ * and hides nothing. With `cache`, a directory is detected once until the cache is cleared; `fresh` detects again
  * regardless and keeps the new answer, for the events that must see the directory as it is now (a sub-agent's
  * start, a session's start, clear or compact).
  */

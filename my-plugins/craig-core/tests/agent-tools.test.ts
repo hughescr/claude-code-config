@@ -9,7 +9,9 @@ import { ROUTE_AGENTS, isServerTool, keepsMcpTool, parseAgentServers } from '../
 const CODE = '/work/code'
 const PLAIN = '/work/plain'
 const CONNECTOR = 'mcp__claude_ai_Notion__notion-search'
-const DEVTOOLS = 'mcp__plugin_generic-dev_DevTools__query-docs'
+/** A tool of a plugin's own server, and the provider the engine names for it. */
+const PLUGIN_TOOL = 'mcp__plugin_my-design_figma__authenticate'
+const PLUGIN = 'my-design@synced'
 
 type World = {
   /** The session's root, and the folder of an agent whose start was not seen. */
@@ -22,6 +24,8 @@ type World = {
   vcsFails?: boolean
   /** Paths whose existence cannot be checked. */
   unreadable?: string[]
+  /** Files over the size limit. */
+  huge?: string[]
   beneath?: boolean
 }
 
@@ -44,7 +48,10 @@ function world(on: On, w: World = {}): { logs: string[]; world: World } {
   on('fs.exists', (_$, e) =>
     (w.unreadable ?? []).includes(e.path) ? { deny: 'EPERM' } : { value: files()[e.path] !== undefined },
   )
-  on('fs.stat', (_$, e) => ({ value: { kind: 'file', size: files()[e.path]?.length ?? 0, mtimeMs: 0, isLink: false, version: 1 } }) as never)
+  on('fs.stat', (_$, e) => {
+    const size = (w.huge ?? []).includes(e.path) ? 1_048_577 : (files()[e.path]?.length ?? 0)
+    return { value: { kind: 'file', size, mtimeMs: 0, isLink: false, version: 1 } } as never
+  })
   on('fs.read', (_$, e) => (files()[e.path] === undefined ? { deny: 'ENOENT' } : { value: files()[e.path] as string }))
   on('ui.log', (_$, e) => {
     seen.logs.push(e.text)
@@ -87,7 +94,7 @@ describe("the agent's own folder decides", () => {
   })
   test("a worktree keeps what the main checkout's untracked file names", async ($, on) => {
     const tree = `${CODE}/.claude/worktrees/x`
-    world(on, { repoRoot: tree, mainRoot: CODE, mixins: { [tree]: 'generic-dev', [CODE]: 'mcp:claude_ai_Notion' } })
+    world(on, { repoRoot: tree, mainRoot: CODE, mixins: { [tree]: 'code', [CODE]: 'mcp:claude_ai_Notion' } })
     await start($, 'a1', tree)
     expect(await offered($, CONNECTOR)).toBe(true)
     expect(await offered($, 'mcp__claude_ai_Box__who_am_i')).toBe(false)
@@ -123,21 +130,18 @@ describe('one answer holds for the whole life of an agent', () => {
 
 describe('a route agent in a code project', () => {
   for (const type of ROUTE_AGENTS) {
-    test(`${type}: connectors hidden, coding servers and built-in tools kept`, async ($, on) => {
+    test(`${type}: every MCP server hidden, built-in tools kept`, async ($, on) => {
       world(on)
       expect(await offered($, CONNECTOR, { type })).toBe(false)
       expect(await offered($, 'mcp__claude-artifacts__publish_version', { type })).toBe(false)
-      expect(await offered($, DEVTOOLS, { type })).toBe(true)
-      expect(await offered($, 'mcp__DevTools__query-docs', { type })).toBe(true)
-      expect(await offered($, 'mcp__plugin_javascript_nodejs-packages__search-npm-packages', { type })).toBe(true)
+      expect(await offered($, 'mcp__DevTools__query-docs', { type })).toBe(false)
       expect(await offered($, 'Bash', { type })).toBe(true)
       expect(await offered($, 'Skill', { type })).toBe(true)
     })
   }
-  test("a plugin's own server is hidden unless it is a coding server", async ($, on) => {
+  test("a plugin's own server is hidden like any other", async ($, on) => {
     world(on)
-    expect(await offered($, 'mcp__plugin_design_figma__authenticate', { provider: 'design@synced' })).toBe(false)
-    expect(await offered($, DEVTOOLS, { provider: 'generic-dev@craigs-claude-plugins' })).toBe(true)
+    expect(await offered($, PLUGIN_TOOL, { provider: PLUGIN })).toBe(false)
   })
   test('a tool that a mod or a skill brings with it stays', async ($, on) => {
     world(on)
@@ -156,8 +160,8 @@ describe('a route agent in a code project', () => {
     expect((out as { text: string | null }).text).toBe('SERVERS')
   })
   test('a tool that something beneath hid stays hidden', async ($, on) => {
-    world(on, { beneath: false })
-    expect(await offered($, DEVTOOLS)).toBe(false)
+    world(on, { beneath: false, mixins: { [CODE]: 'mcp:*' } })
+    expect(await offered($, CONNECTOR)).toBe(false)
   })
   test('the debug log says it once for each agent', async ($, on) => {
     const seen = world(on)
@@ -174,6 +178,11 @@ describe('.claude-mixins keeps a server', () => {
     expect(await offered($, 'mcp__claude-in-safari__navigate')).toBe(true)
     expect(await offered($, CONNECTOR)).toBe(false)
   })
+  test("a plugin's server, spelled as in its tool names", async ($, on) => {
+    world(on, { mixins: { [CODE]: 'mcp:plugin_my-design_figma' } })
+    expect(await offered($, PLUGIN_TOOL, { provider: PLUGIN })).toBe(true)
+    expect(await offered($, 'mcp__DevTools__query-docs')).toBe(false)
+  })
   test("the repository root's file counts from a folder below it, beside the folder's own", async ($, on) => {
     const sub = `${CODE}/packages/x`
     world(on, { root: sub, repoRoot: CODE, mixins: { [CODE]: 'mcp:claude_ai_Notion', [sub]: 'mcp:claude-in-safari' } })
@@ -185,10 +194,12 @@ describe('.claude-mixins keeps a server', () => {
     world(on, { mixins: { [CODE]: 'mcp:*' } })
     expect(await offered($, CONNECTOR)).toBe(true)
   })
-  test('generic-dev makes a folder a code project here too', async ($, on) => {
-    world(on, { root: PLAIN, mixins: { [PLAIN]: 'generic-dev' } })
-    expect(await offered($, CONNECTOR)).toBe(false)
-  })
+  for (const [name, isKept] of [['code', false], ['generic-dev', false], ['codex', true], ['generic-devx', true]] as const) {
+    test(`the line ${name} ${isKept ? 'does not make' : 'makes'} a folder a code project here too`, async ($, on) => {
+      world(on, { root: PLAIN, mixins: { [PLAIN]: name } })
+      expect(await offered($, CONNECTOR)).toBe(isKept)
+    })
+  }
 })
 
 describe('everyone else keeps everything', () => {
@@ -215,10 +226,14 @@ describe('on failure nothing is hidden, and the log says so', () => {
     ['.claude-mixins cannot be read', { unreadable: [`${CODE}/.claude-mixins`] }, 'could not detect the project type'],
     [
       'a code marker cannot be checked in a folder that .claude-mixins makes a code project',
-      { root: PLAIN, mixins: { [PLAIN]: 'generic-dev' }, unreadable: [`${PLAIN}/Cargo.toml`] },
+      { root: PLAIN, mixins: { [PLAIN]: 'code' }, unreadable: [`${PLAIN}/Cargo.toml`] },
       'could not tell which MCP servers',
     ],
-    ['the plugin markers cannot be read', { unreadable: [`${CODE}/hugo.toml`] }, 'could not tell which plugins apply'],
+    [
+      '.claude-mixins is over 1 MiB',
+      { mixins: { [CODE]: 'code' }, huge: [`${CODE}/.claude-mixins`] },
+      'could not detect the project type',
+    ],
     [
       "the repository root's .claude-mixins cannot be read",
       { root: `${CODE}/x`, repoRoot: CODE, unreadable: [`${CODE}/.claude-mixins`] },
@@ -237,12 +252,12 @@ describe('on failure nothing is hidden, and the log says so', () => {
 
 describe('the helpers', () => {
   test('parseAgentServers takes mcp: lines only', () => {
-    expect([...parseAgentServers('generic-dev\n mcp:memory \r\nmcp:\nmcp: \n# mcp:no\nxmcp:no\nmcp:discord # yes')]).toEqual(['memory', 'discord'])
+    expect([...parseAgentServers('code\n mcp:memory \r\nmcp:\nmcp: \n# mcp:no\nxmcp:no\nmcp:discord # yes')]).toEqual(['memory', 'discord'])
   })
   test('isServerTool tells a server from a mod', () => {
     expect(isServerTool('mcp__claude_ai_Box__who_am_i', 'mcp:claude.ai Box')).toBe(true)
     expect(isServerTool('mcp__plugin_design_figma__authenticate', 'design@synced')).toBe(true)
-    expect(isServerTool('mcp__plugin_generic-dev_DevTools__query-docs', 'generic-dev@craigs-claude-plugins')).toBe(true)
+    expect(isServerTool(PLUGIN_TOOL, PLUGIN)).toBe(true)
     expect(isServerTool('mcp__plugin__run', 'plugin@local')).toBe(false)
     expect(isServerTool('mcp__easel__chart', 'cc-plugin-easel@builtin')).toBe(false)
   })

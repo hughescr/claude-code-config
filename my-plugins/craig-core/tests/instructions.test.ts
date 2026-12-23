@@ -6,13 +6,11 @@ import {
   PROJECT_FILE_LIMIT,
   availabilityLine,
   contextFiles,
-  declaresTypescript,
   displayPath,
   effortLine,
   firstTrue,
   isXcodeProject,
-  mixinOfAgent,
-  parseMixins,
+  namesCode,
   projectSkipped,
   startFiles,
 } from '../hooks/loadout'
@@ -51,12 +49,10 @@ type World = {
   failVcs?: boolean
   /** Paths that exist besides the listed entries (a project's own files). */
   exists?: readonly string[]
-  /** Readable files and their text (`.claude-mixins`, `package.json`); each also exists. Replaces `FILES`. */
+  /** Readable files and their text (`.claude-mixins`); each also exists. */
   files?: Record<string, string>
   /** Paths that exist and cannot be read. */
   failRead?: readonly string[]
-  /** The engine beneath does not offer agent types. */
-  offersNothing?: boolean
   /** Paths whose existence cannot be checked. */
   failExists?: readonly string[]
   /** Where a path lands; every other path lands on itself. */
@@ -108,9 +104,6 @@ const LISTINGS: Listing = {
   [`${HOME}/.claude/agents`]: [],
 }
 
-/** The readable files of the default world. */
-const FILES: Record<string, string> = { [`${CODE}/package.json`]: '{"name":"code"}' }
-
 const parentOf = (path: string): string => path.slice(0, path.lastIndexOf('/'))
 const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 const projectText = (path: string): string => `project file at ${path}\r\nsecond line`
@@ -119,7 +112,7 @@ function world(on: On, w: World = {}): Seen {
   const seen: Seen = { logs: [], invalidated: [], vcsCalls: 0, listed: [], reads: [] }
   const copies = w.copies ?? COPIES
   const listings = w.listings ?? LISTINGS
-  const files = w.files ?? FILES
+  const files = w.files ?? {}
   const failRead = new Set(w.failRead ?? [])
   const exists = new Set([...(w.exists ?? []), ...failRead])
   const isPresent = (path: string): boolean => exists.has(path) || files[path] !== undefined
@@ -180,7 +173,6 @@ function world(on: On, w: World = {}): Seen {
   on('classic.SessionStart', () => (w.alone === true ? {} : { additionalContext: [FALLBACK, OTHER_PLUGIN] }))
   on('classic.SubagentStart', () => (w.alone === true ? {} : { additionalContext: [OTHER_PLUGIN] }))
   on('turn.start', (_$, e) => ({ turnId: e.turnId }))
-  on('agent.offer', () => ({ isOffered: w.offersNothing !== true }))
   return seen
 }
 
@@ -707,241 +699,71 @@ describe('turn.start', () => {
   })
 })
 
-// The mixin plugins (generic-dev, javascript, typescript, hugo) load in every session; craig-core's agent.offer hook
-// hides their agent types where they do not apply, and `.claude-mixins` forces one on.
+// The line `code` in a folder's own `.claude-mixins` makes that folder a code project, whatever its markers say.
 
-const SITE = '/work/site'
-const NESTED_SITE = '/work/nested-site'
-const DEFAULT_SITE = '/work/default-site'
-const TS_DEP = '/work/ts-dep'
-const TS_CONFIG = '/work/ts-config'
-const PARENT = '/work/parent'
-const SITE_REPO = '/work/site-repo'
-const SITE_SUB = '/work/site-repo/content'
+describe('.claude-mixins makes a folder a code project', () => {
+  const mixins = `${PLAIN}/.claude-mixins`
 
-const MIXIN_LISTINGS: Listing = {
-  ...LISTINGS,
-  [SITE]: [{ name: 'hugo.toml', kind: 'file' }],
-  [NESTED_SITE]: [{ name: 'hugo', kind: 'dir' }],
-  [DEFAULT_SITE]: [{ name: 'config', kind: 'dir' }],
-  [TS_DEP]: [{ name: 'package.json', kind: 'file' }],
-  [TS_CONFIG]: [{ name: 'tsconfig.json', kind: 'file' }],
-  [PARENT]: [{ name: '.claude-mixins', kind: 'file' }],
-  [SITE_REPO]: [{ name: 'hugo.toml', kind: 'file' }],
-  [SITE_SUB]: [],
-}
-
-const MIXIN_FILES: Record<string, string> = {
-  ...FILES,
-  [`${NESTED_SITE}/hugo/hugo.toml`]: '',
-  [`${DEFAULT_SITE}/config/_default/config.toml`]: '',
-  [`${TS_DEP}/package.json`]: '{"name":"t","devDependencies":{"typescript":"^5.9.0"}}',
-  [`${PARENT}/.claude-mixins`]: '# projects below this folder\r\n  generic-dev  \nweb # an old local mixin\n\n',
-}
-
-const AGENTS = {
-  generic: 'generic-dev:feature-developer',
-  javascript: 'javascript:dependency-platform',
-  typescript: 'typescript:any-future-agent',
-  hugo: 'hugo:hugo-deployment',
-} as const
-
-function mixinWorld(on: On, w: World = {}): Seen {
-  return world(on, {
-    listings: MIXIN_LISTINGS,
-    files: MIXIN_FILES,
-    copies: { ...COPIES, [SITE_REPO]: copy(SITE_REPO), [SITE_SUB]: copy(SITE_REPO) },
-    ...w,
-  })
-}
-
-async function isOffered($: Engine, agent: string, agentId?: string): Promise<boolean> {
-  const plugin = agent.includes(':') ? agent.slice(0, agent.indexOf(':')) : 'engine'
-  const out = await $.agent.offer({
-    agent,
-    description: 'd',
-    source: agent.includes(':') ? 'plugin' : 'built-in',
-    provider: { plugin, tier: 'user' },
-    ...(agentId === undefined ? {} : { agentId }),
-  } as never)
-  return out.isOffered
-}
-
-/** The mixin agent types offered in the session, by mixin name. */
-async function offeredMixins($: Engine): Promise<string[]> {
-  const answers = await Promise.all(Object.values(AGENTS).map(agent => isOffered($, agent)))
-  return Object.values(AGENTS)
-    .filter((_, i) => answers[i] === true)
-    .map(agent => agent.slice(0, agent.indexOf(':')))
-}
-
-describe('.claude-mixins and package.json parsing', () => {
-  test('one name per line, # comments and blanks dropped, unknown names ignored', () => {
-    expect([...parseMixins('# c\n generic-dev \r\nhugo # site\n\nweb\ntmux\njavascript#x\n')]).toEqual([
-      'generic-dev',
-      'javascript',
-      'hugo',
-    ])
-    expect([...parseMixins('')]).toEqual([])
-    expect([...parseMixins('# generic-dev\ngeneric-devx\n')]).toEqual([])
+  test('namesCode: both spellings, on a line of their own; comments, CRLF and blanks dropped', () => {
+    for (const name of ['code', 'generic-dev']) {
+      expect(namesCode(name)).toBe(true)
+      expect(namesCode(`# projects below this folder\r\n  ${name}  \r\nweb # a name of another plugin\n\n`)).toBe(true)
+      expect(namesCode(`hugo\n${name}# comment`)).toBe(true)
+      expect(namesCode(`# ${name}\n`)).toBe(false)
+      expect(namesCode(`hugo ${name}\n`)).toBe(false)
+    }
   })
 
-  test('a typescript dependency or devDependency counts; other places, null, false and broken JSON do not', () => {
-    expect(declaresTypescript('{"devDependencies":{"typescript":"^5"}}')).toBe(true)
-    expect(declaresTypescript('{"dependencies":{"typescript":"7.0.2"}}')).toBe(true)
-    expect(declaresTypescript('{"peerDependencies":{"typescript":"^5"}}')).toBe(false)
-    expect(declaresTypescript('{"devDependencies":{"typescript":null}}')).toBe(false)
-    expect(declaresTypescript('{"devDependencies":{"typescript":false}}')).toBe(false)
-    expect(declaresTypescript('{"devDependencies":"typescript"}')).toBe(false)
-    expect(declaresTypescript('{"devDependencies":{"typescript":"^5"')).toBe(false)
-    expect(declaresTypescript('null')).toBe(false)
-    expect(declaresTypescript('\uFEFF{"devDependencies":{"typescript":"^5"}}')).toBe(true)
+  test('namesCode: near-misses, other names and mcp: lines do not count', () => {
+    for (const line of ['', 'codex', 'generic-devx', 'xcode', 'Code', 'generic', 'mcp:code', 'hugo', 'typescript', 'web', 'tmux']) {
+      expect(namesCode(line)).toBe(false)
+    }
   })
 
-  test("an agent type belongs to a mixin only by its plugin's prefix", () => {
-    expect(mixinOfAgent('hugo:hugo-deployment')).toBe('hugo')
-    expect(mixinOfAgent('generic-dev:feature-developer')).toBe('generic-dev')
-    expect(mixinOfAgent('craig-core:opus')).toBeUndefined()
-    expect(mixinOfAgent('hugo')).toBeUndefined()
-    expect(mixinOfAgent('Explore')).toBeUndefined()
-  })
-})
-
-describe('agent.offer', () => {
-  const cases: readonly [string, string, string[]][] = [
-    ['a plain folder offers no mixin agent', PLAIN, []],
-    ['a git repository without code markers offers none', REPO, []],
-    ['package.json: generic-dev and javascript', CODE, ['generic-dev', 'javascript']],
-    ['a typescript devDependency: typescript too', TS_DEP, ['generic-dev', 'javascript', 'typescript']],
-    ['tsconfig.json: generic-dev and typescript', TS_CONFIG, ['generic-dev', 'typescript']],
-    ['a Cargo.toml at the worktree root: generic-dev', WORKTREE, ['generic-dev']],
-    ['*.xcodeproj: generic-dev', APP, ['generic-dev']],
-    ['hugo.toml: hugo alone', SITE, ['hugo']],
-    ['hugo/hugo.toml: hugo', NESTED_SITE, ['hugo']],
-    ['config/_default/config.toml: hugo', DEFAULT_SITE, ['hugo']],
-    ['a Hugo config at the repository root counts in a subdirectory', SITE_SUB, ['hugo']],
-    ['.claude-mixins naming generic-dev: generic-dev, and nothing it does not name', PARENT, ['generic-dev']],
-  ]
-  for (const [label, root, expected] of cases) {
-    test(label, async ($, on) => {
-      mixinWorld(on, { root })
-      expect(await offeredMixins($)).toEqual(expected)
+  for (const name of ['code', 'generic-dev']) {
+    test(`the line ${name} does so for every role`, async ($, on) => {
+      world(on, { root: PLAIN, files: { [mixins]: `# notes\r\n  ${name}  \n` } })
+      expect(await contextNames($)).toEqual(['CODE.md'])
+      const [main] = await sessionStart($, PLAIN)
+      expect(main).toContain(text('CODE-MAIN.md'))
+      const child = (await subagentStart($, PLAIN))[1] ?? ''
+      expect(child).toContain(text('CODE-SUBAGENT.md'))
     })
   }
 
-  test("other plugins' and built-in agent types are left alone", async ($, on) => {
-    mixinWorld(on, { root: PLAIN })
-    expect(await isOffered($, 'craig-core:opus')).toBe(true)
-    expect(await isOffered($, 'Explore')).toBe(true)
-    expect(await isOffered($, 'hugo-deployment')).toBe(true)
+  test('near-misses and names of other plugins change no instructions', async ($, on) => {
+    world(on, { root: PLAIN, files: { [mixins]: 'codex\ngeneric-devx\nhugo\ntypescript\n' } })
+    expect(await contextNames($)).toEqual([])
   })
 
-  test('.claude-mixins forces each mixin it names, beside what the markers find', async ($, on) => {
-    mixinWorld(on, { root: CODE, files: { ...MIXIN_FILES, [`${CODE}/.claude-mixins`]: 'hugo\ntypescript\n' } })
-    expect(await offeredMixins($)).toEqual(['generic-dev', 'javascript', 'typescript', 'hugo'])
-  })
-
-  test('.claude-mixins counts only in the directory itself, not at the repository root', async ($, on) => {
-    mixinWorld(on, { root: SUB, files: { ...MIXIN_FILES, [`${REPO}/.claude-mixins`]: 'generic-dev\n' } })
-    expect(await offeredMixins($)).toEqual([])
+  test('it counts only in the directory itself, not at the repository root', async ($, on) => {
+    world(on, { root: SUB, files: { [`${REPO}/.claude-mixins`]: 'code\n' } })
+    expect(await contextNames($)).toEqual(['GIT.md'])
   })
 
   test('a .claude-mixins directory names nothing', async ($, on) => {
-    mixinWorld(on, { root: PLAIN, listings: { ...MIXIN_LISTINGS, [PLAIN]: [{ name: '.claude-mixins', kind: 'dir' }] } })
-    expect(await offeredMixins($)).toEqual([])
+    world(on, { root: PLAIN, listings: { ...LISTINGS, [PLAIN]: [{ name: '.claude-mixins', kind: 'dir' }] } })
+    expect(await contextNames($)).toEqual([])
   })
 
-  test('an offer to resume an agent is never refused', async ($, on) => {
-    mixinWorld(on, { root: PLAIN })
-    expect(await isOffered($, AGENTS.hugo, 'agent-1')).toBe(true)
-  })
-
-  test('a type the engine beneath does not offer stays refused', async ($, on) => {
-    mixinWorld(on, { root: CODE, offersNothing: true })
-    expect(await isOffered($, AGENTS.generic)).toBe(false)
-  })
-
-  test('the session root decides and detection is shared with prompt.context for the turn', async ($, on) => {
-    const seen = mixinWorld(on, { root: CODE })
-    expect(await contextNames($)).toEqual(['CODE.md'])
-    await offeredMixins($)
-    await offeredMixins($)
-    expect(seen.vcsCalls).toBe(1)
-    await $.turn.start({ text: 'next', turnId: 't1' })
-    await offeredMixins($)
-    expect(seen.vcsCalls).toBe(2)
-  })
-
-  test('a package.json added mid-turn is seen from the next turn', async ($, on) => {
-    const files: Record<string, string> = { ...MIXIN_FILES }
-    mixinWorld(on, { root: PLAIN, files })
-    expect(await offeredMixins($)).toEqual([])
-    files[`${PLAIN}/package.json`] = '{}' // npm init
-    expect(await offeredMixins($)).toEqual([])
-    await $.turn.start({ text: 'next', turnId: 't1' })
-    expect(await offeredMixins($)).toEqual(['generic-dev', 'javascript'])
-  })
-})
-
-describe('agent.offer fails open', () => {
-  test('a version-control error offers every mixin agent', async ($, on) => {
-    mixinWorld(on, { root: PLAIN, failVcs: true })
-    expect(await offeredMixins($)).toEqual(['generic-dev', 'javascript', 'typescript', 'hugo'])
-  })
-
-  test('a directory that cannot be looked into offers every mixin agent', async ($, on) => {
-    mixinWorld(on, { root: PLAIN, failList: PLAIN })
-    expect(await offeredMixins($)).toEqual(['generic-dev', 'javascript', 'typescript', 'hugo'])
-  })
-
-  test('an unreadable .claude-mixins offers everything and loads CODE.md', async ($, on) => {
-    const seen = mixinWorld(on, { root: PLAIN, failRead: [`${PLAIN}/.claude-mixins`] })
-    expect(await offeredMixins($)).toEqual(['generic-dev', 'javascript', 'typescript', 'hugo'])
+  test('an unreadable one loads git and code, and says so', async ($, on) => {
+    const seen = world(on, { root: PLAIN, failRead: [mixins] })
     expect(await contextNames($)).toEqual(['GIT.md', 'CODE.md'])
     expect(seen.logs.some(l => l.includes('could not detect the project type of /work/plain'))).toBe(true)
   })
 
-  test('an unreadable package.json offers every mixin agent and leaves the instructions as detected', async ($, on) => {
-    const seen = mixinWorld(on, { root: CODE, files: {}, failRead: [`${CODE}/package.json`] })
-    expect(await offeredMixins($)).toEqual(['generic-dev', 'javascript', 'typescript', 'hugo'])
-    expect(await contextNames($)).toEqual(['CODE.md'])
-    expect(seen.logs.some(l => l.includes('could not tell which plugins apply in /work/code'))).toBe(true)
-  })
-
-  test('a package.json over 1 MiB is not read in part: every mixin agent is offered', async ($, on) => {
-    const seen = mixinWorld(on, { root: TS_DEP, sizes: { [`${TS_DEP}/package.json`]: 1_048_577 } })
-    expect(await offeredMixins($)).toEqual(['generic-dev', 'javascript', 'typescript', 'hugo'])
-    expect(seen.reads).not.toContain(`${TS_DEP}/package.json`)
-    expect(seen.logs.some(l => l.includes('is over 1048576 bytes'))).toBe(true)
-  })
-
-  test('a .claude-mixins over 1 MiB is not read in part: everything is offered and loaded', async ($, on) => {
-    const seen = mixinWorld(on, { root: PARENT, sizes: { [`${PARENT}/.claude-mixins`]: 1_048_577 } })
-    expect(await offeredMixins($)).toEqual(['generic-dev', 'javascript', 'typescript', 'hugo'])
+  test('one over 1 MiB is not read in part: git and code load', async ($, on) => {
+    const seen = world(on, { root: PLAIN, files: { [mixins]: 'hugo\n' }, sizes: { [mixins]: 1_048_577 } })
     expect(await contextNames($)).toEqual(['GIT.md', 'CODE.md'])
-    expect(seen.reads).not.toContain(`${PARENT}/.claude-mixins`)
-  })
-
-  test('a failed hook offers the agent and says so', async ($, on) => {
-    const seen = mixinWorld(on, { root: PLAIN, control: { rootFails: true } })
-    expect(await isOffered($, AGENTS.hugo)).toBe(true)
-    expect(seen.logs.some(l => l.includes('could not tell whether hugo:hugo-deployment applies here'))).toBe(true)
+    expect(seen.reads).not.toContain(mixins)
+    expect(seen.logs.some(l => l.includes('is over 1048576 bytes'))).toBe(true)
   })
 })
 
-describe('.claude-mixins and the instructions', () => {
-  test('generic-dev in .claude-mixins makes the folder a code project for every role', async ($, on) => {
-    mixinWorld(on, { root: PARENT })
-    expect(await contextNames($)).toEqual(['CODE.md'])
-    const [main] = await sessionStart($, PARENT)
-    expect(main).toContain(text('CODE-MAIN.md'))
-    const child = (await subagentStart($, PARENT))[1] ?? ''
-    expect(child).toContain(text('CODE-SUBAGENT.md'))
-  })
-
-  test('a .claude-mixins without generic-dev changes no instructions', async ($, on) => {
-    mixinWorld(on, { root: PLAIN, files: { ...MIXIN_FILES, [`${PLAIN}/.claude-mixins`]: 'hugo\njavascript\n' } })
-    expect(await contextNames($)).toEqual([])
-    expect(await offeredMixins($)).toEqual(['javascript', 'hugo'])
-  })
+test('package.json is a marker by its name alone: it is never read, so an unreadable one is no failure', async ($, on) => {
+  const path = `${CODE}/package.json`
+  const seen = world(on, { root: CODE, files: {}, failRead: [path], sizes: { [path]: 1_048_577 } })
+  expect(await contextNames($)).toEqual(['CODE.md'])
+  expect(seen.reads).not.toContain(path)
+  expect(seen.logs.some(l => l.includes('could not'))).toBe(false)
 })
