@@ -3,9 +3,11 @@ import type { Engine } from 'claude-code/testing'
 import { describe, expect, mock, test } from 'claude-code/testing'
 import {
   FALLBACK_MARKER,
+  HUGO_CONFIG_FILES,
   PROJECT_FILE_LIMIT,
   availabilityLine,
   contextFiles,
+  declaresTypescript,
   displayPath,
   effortLine,
   firstTrue,
@@ -13,11 +15,15 @@ import {
   namesCode,
   projectSkipped,
   startFiles,
+  withReferencePath,
 } from '../hooks/loadout'
 
 // Stand-ins for the engine beneath the plugin. Each instruction file reads as `TEXT OF <name>`, so a test can tell
 // which files a conversation got. Paths are fixtures; nothing touches the disk. Each test loads the module afresh,
 // as a reload does.
+
+/** The shared files of every project type: what a folder whose type cannot be told gets. */
+const EVERY_TYPE = ['GIT.md', 'CODE.md', 'TYPESCRIPT.md', 'HUGO.md']
 
 const HOME = '/home/craig'
 const PLAIN = '/work/plain'
@@ -49,7 +55,7 @@ type World = {
   failVcs?: boolean
   /** Paths that exist besides the listed entries (a project's own files). */
   exists?: readonly string[]
-  /** Readable files and their text (`.claude-mixins`); each also exists. */
+  /** Readable files and their text (`.claude-mixins`, `package.json`); each also exists. */
   files?: Record<string, string>
   /** Paths that exist and cannot be read. */
   failRead?: readonly string[]
@@ -147,6 +153,8 @@ function world(on: On, w: World = {}): Seen {
       const body = projectText(e.path)
       return { value: e.length === undefined ? body : body.slice(0, e.length) }
     }
+    // A package.json that is only listed declares nothing.
+    if (nameOf(e.path) === 'package.json') return { value: '{"name":"x"}' }
     return { deny: `ENOENT: ${e.path}` }
   })
   on('fs.exists', (_$, e) => {
@@ -201,8 +209,10 @@ async function subagentStart($: Engine, cwd: string): Promise<string[]> {
 const projectMarker = (path: string): string => `<!-- project instructions: ${path} -->`
 
 describe('load-outs', () => {
-  const none = { git: false, code: false }
-  const both = { git: true, code: true }
+  const none = { git: false, code: false, typescript: false, hugo: false }
+  const both = { ...none, git: true, code: true }
+  const hugo = { ...none, hugo: true }
+  const typescript = { ...none, code: true, typescript: true }
 
   test('main gets MAIN and ROUTING everywhere, the git and code parts as detected', () => {
     expect(startFiles('main', none, none)).toEqual(['MAIN-CLAUDE.md', 'ROUTING.md'])
@@ -215,6 +225,26 @@ describe('load-outs', () => {
     expect(startFiles('subagent', both, both)).toEqual(['SUBAGENT-CLAUDE.md', 'CODE-SUBAGENT.md'])
     expect(startFiles('subagent', both, none)).toEqual(['SUBAGENT-CLAUDE.md', 'GIT.md', 'CODE.md', 'CODE-SUBAGENT.md'])
     expect(startFiles('subagent', none, both)).toEqual(['SUBAGENT-CLAUDE.md'])
+  })
+
+  test('Hugo adds its one shared file for both roles, and nothing for a role alone', () => {
+    expect(contextFiles(hugo)).toEqual(['HUGO.md'])
+    expect(startFiles('main', hugo, hugo)).toEqual(['MAIN-CLAUDE.md', 'ROUTING.md'])
+    expect(startFiles('subagent', hugo, hugo)).toEqual(['SUBAGENT-CLAUDE.md'])
+    expect(startFiles('subagent', hugo, none)).toEqual(['SUBAGENT-CLAUDE.md', 'HUGO.md'])
+  })
+
+  test('TypeScript adds its one shared file for both roles, after the code files', () => {
+    expect(contextFiles(typescript)).toEqual(['CODE.md', 'TYPESCRIPT.md'])
+    expect(startFiles('main', typescript, typescript)).toEqual(['MAIN-CLAUDE.md', 'ROUTING.md', 'CODE-MAIN.md'])
+    expect(startFiles('subagent', typescript, typescript)).toEqual(['SUBAGENT-CLAUDE.md', 'CODE-SUBAGENT.md'])
+    expect(startFiles('subagent', typescript, none)).toEqual(['SUBAGENT-CLAUDE.md', 'CODE.md', 'CODE-SUBAGENT.md', 'TYPESCRIPT.md'])
+  })
+
+  test('the reference folder of an instruction text is given by absolute path; other text is unchanged', () => {
+    expect(withReferencePath('Read there, in `reference/`: `A.md`, not reference/ or $&.', '/p/$&/instructions')).toBe(
+      'Read there, in `/p/$&/instructions/reference/`: `A.md`, not reference/ or $&.',
+    )
   })
 
   test('*.xcodeproj counts as a directory or a link, never as a plain file or a bare suffix', () => {
@@ -288,7 +318,7 @@ describe('prompt.context detection', () => {
   })
 
   test('a code marker at the repository root counts in a subdirectory', async ($, on) => {
-    world(on, { root: SUB, listings: { ...LISTINGS, [REPO]: [{ name: 'tsconfig.json', kind: 'file' }] } })
+    world(on, { root: SUB, listings: { ...LISTINGS, [REPO]: [{ name: 'go.mod', kind: 'file' }] } })
     expect(await contextNames($)).toEqual(['GIT.md', 'CODE.md'])
   })
 
@@ -315,15 +345,15 @@ describe('prompt.context detection', () => {
     expect(seen.vcsCalls).toBe(2)
   })
 
-  test('a directory that cannot be looked into loads git and code, and says so in the transcript', async ($, on) => {
+  test('a directory that cannot be looked into loads every type, and says so in the transcript', async ($, on) => {
     const seen = world(on, { root: PLAIN, failList: PLAIN })
-    expect(await contextNames($)).toEqual(['GIT.md', 'CODE.md'])
+    expect(await contextNames($)).toEqual(EVERY_TYPE)
     expect(seen.logs.some(l => l.includes('could not detect the project type of /work/plain'))).toBe(true)
   })
 
-  test('a version-control error loads git and code', async ($, on) => {
+  test('a version-control error loads every type', async ($, on) => {
     world(on, { root: CODE, failVcs: true })
-    expect(await contextNames($)).toEqual(['GIT.md', 'CODE.md'])
+    expect(await contextNames($)).toEqual(EVERY_TYPE)
   })
 
   test('the content is deterministic: two answers are equal', async ($, on) => {
@@ -579,6 +609,8 @@ describe('when a hook fails', () => {
     expect(notice).toMatch(/^craig-core could not load its shared instructions into this conversation\. Read now: \/\S+\/instructions\/COMMON-CLAUDE\.md/)
     expect(notice).toMatch(/in a git repository, also \/\S+\/instructions\/GIT\.md/)
     expect(notice).toMatch(/in a code project, also \/\S+\/instructions\/CODE\.md/)
+    expect(notice).toMatch(/in a TypeScript project, also \/\S+\/instructions\/TYPESCRIPT\.md/)
+    expect(notice).toMatch(/in a Hugo project, also \/\S+\/instructions\/HUGO\.md/)
   })
 
   test('a failed prompt.context leaves the shared files unknown, so a sub-agent gets them itself', async ($, on) => {
@@ -613,6 +645,8 @@ describe('when a hook fails', () => {
     expect(notice).toContain('COMMON-CLAUDE.md (unless your CLAUDE.md already holds it)')
     expect(notice).toContain('ROUTING.md (before your first Agent call)')
     expect(notice).toMatch(/in a code project, also \/\S+\/CODE\.md and \/\S+\/CODE-SUBAGENT\.md/)
+    expect(notice).toMatch(/in a TypeScript project, also \/\S+\/TYPESCRIPT\.md/)
+    expect(notice).toMatch(/in a Hugo project, also \/\S+\/HUGO\.md/)
   })
 
   test('turn.start warns and asks for prompt.context again', async ($, on) => {
@@ -732,7 +766,7 @@ describe('.claude-mixins makes a folder a code project', () => {
   }
 
   test('near-misses and names of other plugins change no instructions', async ($, on) => {
-    world(on, { root: PLAIN, files: { [mixins]: 'codex\ngeneric-devx\nhugo\ntypescript\n' } })
+    world(on, { root: PLAIN, files: { [mixins]: 'codex\ngeneric-devx\nhugo-site\nmcp:hugo\ntypescript2\nmcp:typescript\nweb\n' } })
     expect(await contextNames($)).toEqual([])
   })
 
@@ -746,24 +780,222 @@ describe('.claude-mixins makes a folder a code project', () => {
     expect(await contextNames($)).toEqual([])
   })
 
-  test('an unreadable one loads git and code, and says so', async ($, on) => {
+  test('an unreadable one loads every type, and says so', async ($, on) => {
     const seen = world(on, { root: PLAIN, failRead: [mixins] })
-    expect(await contextNames($)).toEqual(['GIT.md', 'CODE.md'])
+    expect(await contextNames($)).toEqual(EVERY_TYPE)
     expect(seen.logs.some(l => l.includes('could not detect the project type of /work/plain'))).toBe(true)
   })
 
-  test('one over 1 MiB is not read in part: git and code load', async ($, on) => {
+  test('one over 1 MiB is not read in part: every type loads', async ($, on) => {
     const seen = world(on, { root: PLAIN, files: { [mixins]: 'hugo\n' }, sizes: { [mixins]: 1_048_577 } })
-    expect(await contextNames($)).toEqual(['GIT.md', 'CODE.md'])
+    expect(await contextNames($)).toEqual(EVERY_TYPE)
     expect(seen.reads).not.toContain(mixins)
     expect(seen.logs.some(l => l.includes('is over 1048576 bytes'))).toBe(true)
   })
 })
 
-test('package.json is a marker by its name alone: it is never read, so an unreadable one is no failure', async ($, on) => {
-  const path = `${CODE}/package.json`
-  const seen = world(on, { root: CODE, files: {}, failRead: [path], sizes: { [path]: 1_048_577 } })
-  expect(await contextNames($)).toEqual(['CODE.md'])
-  expect(seen.reads).not.toContain(path)
-  expect(seen.logs.some(l => l.includes('could not'))).toBe(false)
+// A Hugo project: a Hugo configuration in the folder or at its repository root, or the line `hugo` in the folder's own
+// `.claude-mixins`. It adds HUGO.md for every role, and by itself no code instructions.
+
+describe('a Hugo project', () => {
+  const NOT_HUGO = ['CODE.md', 'CODE-MAIN.md', 'CODE-SUBAGENT.md']
+
+  /** The conversation has HUGO.md as an instruction file, a sub-agent shares it, and neither gets a code file. */
+  async function expectHugo($: Engine, dir: string, shared: readonly string[]): Promise<void> {
+    expect(await contextNames($)).toEqual([...shared])
+    const [main] = await sessionStart($, dir)
+    const child = (await subagentStart($, dir))[1] ?? ''
+    expect(child).toContain(text('SUBAGENT-CLAUDE.md'))
+    for (const name of [...NOT_HUGO, 'HUGO.md']) {
+      expect(main).not.toContain(text(name))
+      expect(child).not.toContain(text(name))
+    }
+  }
+
+  for (const config of HUGO_CONFIG_FILES) {
+    test(`${config} in the folder`, async ($, on) => {
+      world(on, { root: PLAIN, exists: [`${PLAIN}/${config}`] })
+      await expectHugo($, PLAIN, ['HUGO.md'])
+    })
+
+    test(`${config} at the repository root, from a subdirectory`, async ($, on) => {
+      world(on, { root: SUB, exists: [`${REPO}/${config}`] })
+      await expectHugo($, SUB, ['GIT.md', 'HUGO.md'])
+    })
+
+    test(`${config}: a sub-agent there gets HUGO.md itself when the session is elsewhere`, async ($, on) => {
+      world(on, { root: PLAIN, exists: [`${REPO}/${config}`] })
+      expect(await contextNames($)).toEqual([])
+      const child = (await subagentStart($, SUB))[1] ?? ''
+      expect(child).toContain(text('HUGO.md'))
+      for (const name of NOT_HUGO) expect(child).not.toContain(text(name))
+    })
+  }
+
+  test('the line hugo in .claude-mixins makes the folder one', async ($, on) => {
+    world(on, { root: PLAIN, files: { [`${PLAIN}/.claude-mixins`]: '# notes\r\n  hugo # a site\n' } })
+    await expectHugo($, PLAIN, ['HUGO.md'])
+  })
+
+  test('that line counts only in the folder itself, not at the repository root', async ($, on) => {
+    world(on, { root: SUB, files: { [`${REPO}/.claude-mixins`]: 'hugo\n' } })
+    expect(await contextNames($)).toEqual(['GIT.md'])
+  })
+
+  test('a site with a package.json is a code project too', async ($, on) => {
+    world(on, { root: CODE, exists: [`${CODE}/hugo.toml`] })
+    expect(await contextNames($)).toEqual(['CODE.md', 'HUGO.md'])
+  })
+
+  test('any other folder gets nothing about Hugo, as main session or sub-agent', async ($, on) => {
+    // Near-misses: a directory of the name, and a configuration that is not Hugo's.
+    world(on, { root: GIT_CODE, exists: [`${GIT_CODE}/config.toml`, `${GIT_CODE}/hugo.toml`], kinds: { [`${GIT_CODE}/hugo.toml`]: 'dir' } })
+    expect(await contextNames($)).toEqual(['GIT.md', 'CODE.md'])
+    const contexts = [...(await sessionStart($, GIT_CODE)), ...(await subagentStart($, GIT_CODE))]
+    expect(contexts.some(c => /hugo/iu.test(c))).toBe(false)
+  })
+
+  test('a configuration that cannot be checked counts as every type, unless .claude-mixins or another one tells', async ($, on) => {
+    const files: Record<string, string> = {}
+    const seen = world(on, { root: PLAIN, files, failExists: [`${PLAIN}/hugo.toml`] })
+    expect(await contextNames($)).toEqual(EVERY_TYPE)
+    expect(seen.logs.some(l => l.includes('could not detect the project type of /work/plain'))).toBe(true)
+    files[`${PLAIN}/.claude-mixins`] = 'hugo\n'
+    await $.turn.start({ text: 'hi', turnId: 't1' })
+    expect(await contextNames($)).toEqual(['HUGO.md'])
+    delete files[`${PLAIN}/.claude-mixins`]
+    files[`${PLAIN}/config/_default/config.toml`] = ''
+    await $.turn.start({ text: 'again', turnId: 't2' })
+    expect(await contextNames($)).toEqual(['HUGO.md'])
+  })
+
+  test('one made mid-session asks for prompt.context again, once, and reaches a sub-agent at once', async ($, on) => {
+    const listings: Listing = { ...LISTINGS }
+    const seen = world(on, { root: PLAIN, listings })
+    expect(await contextNames($)).toEqual([])
+    await $.turn.start({ text: 'hi', turnId: 't1' })
+    expect(seen.invalidated).toEqual([])
+    listings[PLAIN] = [{ name: 'hugo.toml', kind: 'file' }] // hugo new site, mid-turn
+    expect((await subagentStart($, PLAIN))[1]).toContain(text('HUGO.md'))
+    await $.turn.start({ text: 'again', turnId: 't2' })
+    expect(seen.invalidated).toEqual(['prompt.context'])
+    expect(await contextNames($)).toEqual(['HUGO.md'])
+  })
+
+  test('one made between turns is noticed at the next turn', async ($, on) => {
+    const listings: Listing = { ...LISTINGS }
+    const seen = world(on, { root: PLAIN, listings })
+    await contextNames($)
+    listings[PLAIN] = [{ name: 'hugo.toml', kind: 'file' }]
+    await $.turn.start({ text: 'hi', turnId: 't1' })
+    expect(seen.invalidated).toEqual(['prompt.context'])
+    expect(await contextNames($)).toEqual(['HUGO.md'])
+  })
+})
+
+// A TypeScript project: `tsconfig.json`, or a package.json that declares a compiler (`typescript` or `tsrs`), in the
+// folder or at its repository root, or the line `typescript` in the folder's own `.claude-mixins`. It adds
+// TYPESCRIPT.md for every role. The two files are code markers too; the line is not.
+
+describe('a TypeScript project', () => {
+  const PACKAGE = `${CODE}/package.json`
+  const DECLARING: readonly [string, string][] = [
+    ['a typescript devDependency', '{"devDependencies":{"typescript":"^5"}}'],
+    ['a typescript dependency', '{"dependencies":{"typescript":"7.0.2"}}'],
+    ['tsrs alone, as a devDependency', '{"devDependencies":{"tsrs":"^7.1.0"}}'],
+    ['tsrs alone, as a dependency', '{"dependencies":{"tsrs":"7.1.0"}}'],
+  ]
+
+  test('a compiler dependency counts; other places, other names, null, false and broken JSON do not', () => {
+    for (const [, json] of DECLARING) expect(declaresTypescript(json)).toBe(true)
+    expect(declaresTypescript('\uFEFF{"devDependencies":{"typescript":"^5"}}')).toBe(true)
+    for (const json of [
+      '{"peerDependencies":{"typescript":"^5"}}',
+      '{"devDependencies":{"typescript":null,"tsrs":false}}',
+      '{"devDependencies":{"typescript-eslint":"8","tsrs-lint":"1"}}',
+      '{"devDependencies":"typescript"}',
+      '{"devDependencies":{"typescript":"^5"',
+      '{"name":"typescript"}',
+      'null',
+      '',
+    ]) {
+      expect(declaresTypescript(json)).toBe(false)
+    }
+  })
+
+  for (const [label, json] of DECLARING) {
+    test(`${label} in package.json, no tsconfig.json`, async ($, on) => {
+      world(on, { root: CODE, files: { [PACKAGE]: json } })
+      expect(await contextNames($)).toEqual(['CODE.md', 'TYPESCRIPT.md'])
+      // A sub-agent there shares it; it is not repeated in any role's own text.
+      const [main] = await sessionStart($, CODE)
+      const child = (await subagentStart($, CODE))[1] ?? ''
+      expect(main).not.toContain(text('TYPESCRIPT.md'))
+      expect(child).toContain(text('CODE-SUBAGENT.md'))
+      expect(child).not.toContain(text('TYPESCRIPT.md'))
+    })
+  }
+
+  test('tsconfig.json alone', async ($, on) => {
+    world(on, { root: PLAIN, exists: [`${PLAIN}/tsconfig.json`] })
+    expect(await contextNames($)).toEqual(['CODE.md', 'TYPESCRIPT.md'])
+  })
+
+  test('either file at the repository root, from a subdirectory', async ($, on) => {
+    const files: Record<string, string> = { [`${REPO}/package.json`]: '{"devDependencies":{"tsrs":"7"}}' }
+    world(on, { root: SUB, files })
+    expect(await contextNames($)).toEqual(['GIT.md', 'CODE.md', 'TYPESCRIPT.md'])
+    delete files[`${REPO}/package.json`]
+    files[`${REPO}/tsconfig.json`] = '{}'
+    await $.turn.start({ text: 'hi', turnId: 't1' })
+    expect(await contextNames($)).toEqual(['GIT.md', 'CODE.md', 'TYPESCRIPT.md'])
+  })
+
+  test('a sub-agent there gets TYPESCRIPT.md itself when the session is elsewhere', async ($, on) => {
+    world(on, { root: PLAIN, exists: [`${REPO}/tsconfig.json`] })
+    expect(await contextNames($)).toEqual([])
+    const child = (await subagentStart($, SUB))[1] ?? ''
+    expect(child).toContain(text('TYPESCRIPT.md'))
+    expect(child).toContain(text('CODE-SUBAGENT.md'))
+  })
+
+  test('the line typescript in .claude-mixins, in the folder itself only', async ($, on) => {
+    const files: Record<string, string> = { [`${REPO}/.claude-mixins`]: 'typescript\n' }
+    world(on, { root: SUB, files })
+    expect(await contextNames($)).toEqual(['GIT.md'])
+    files[`${SUB}/.claude-mixins`] = '# notes\r\n  typescript # forced\n'
+    await $.turn.start({ text: 'hi', turnId: 't1' })
+    expect(await contextNames($)).toEqual(['GIT.md', 'TYPESCRIPT.md'])
+  })
+
+  test('a package.json without a compiler and no tsconfig.json gets CODE.md, and nothing about TypeScript', async ($, on) => {
+    world(on, { root: CODE, exists: [`${CODE}/tsconfig.json`], kinds: { [`${CODE}/tsconfig.json`]: 'dir' } })
+    expect(await contextNames($)).toEqual(['CODE.md'])
+    const contexts = [...(await sessionStart($, CODE)), ...(await subagentStart($, CODE))]
+    expect(contexts.some(c => /typescript/iu.test(c))).toBe(false)
+  })
+
+  test('a plain folder gets nothing about TypeScript beside the common file', async ($, on) => {
+    world(on, { root: PLAIN })
+    expect(await contextNames($)).toEqual([])
+    const contexts = [...(await sessionStart($, PLAIN)), ...(await subagentStart($, PLAIN))]
+    expect(contexts.some(c => /typescript/iu.test(c))).toBe(false)
+  })
+
+  test('an unreadable package.json counts as every type, and says so; tsconfig.json beside it tells', async ($, on) => {
+    const files: Record<string, string> = {}
+    const seen = world(on, { root: CODE, files, failRead: [PACKAGE] })
+    expect(await contextNames($)).toEqual(EVERY_TYPE)
+    expect(seen.logs.some(l => l.includes('could not detect the project type of /work/code'))).toBe(true)
+    files[`${CODE}/tsconfig.json`] = '{}'
+    await $.turn.start({ text: 'hi', turnId: 't1' })
+    expect(await contextNames($)).toEqual(['CODE.md', 'TYPESCRIPT.md'])
+  })
+
+  test('a package.json over 1 MiB is not read in part: every type loads', async ($, on) => {
+    const seen = world(on, { root: CODE, sizes: { [PACKAGE]: 1_048_577 } })
+    expect(await contextNames($)).toEqual(EVERY_TYPE)
+    expect(seen.reads).not.toContain(PACKAGE)
+    expect(seen.logs.some(l => l.includes('is over 1048576 bytes'))).toBe(true)
+  })
 })

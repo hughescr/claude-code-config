@@ -1,6 +1,7 @@
 // Pure helpers for telling a TypeScript project, which the per-file compiler guard applies in. No claude-code
 // imports: the plugin's tests exercise them directly. The plugin loads in every session, so the guard checks the
-// project itself; craig-core's detection uses the same conditions.
+// project itself. craig-core loads its TYPESCRIPT.md by the same conditions (its tests/typescript-markers.test.sh
+// checks that they agree), and ts-lsp-check.sh looks for the same names.
 
 /** This plugin's name, as a `.claude-mixins` line names it. */
 export const MIXIN = 'typescript'
@@ -15,9 +16,15 @@ export const SMALL_FILE_LIMIT = 1_048_576
 export const namesMixin = (text: string, name: string): boolean =>
   text.split(/\r?\n/u).some(line => line.replace(/#.*$/u, '').trim() === name)
 
+/** The file whose presence makes a TypeScript project. */
+export const TSCONFIG_FILE = 'tsconfig.json'
+
+/** The compilers whose declaration in a `package.json` makes a TypeScript project. */
+export const TYPESCRIPT_PACKAGES: readonly string[] = ['typescript', 'tsrs']
+
 /**
- * True when a `package.json` text declares `typescript` in `dependencies` or `devDependencies` (any value but null
- * or false). Text that is not JSON declares nothing.
+ * True when a `package.json` text declares one of `TYPESCRIPT_PACKAGES` in `dependencies` or `devDependencies` (any
+ * value but null or false). Text that is not JSON declares nothing.
  */
 export const declaresTypescript = (text: string): boolean => {
   let parsed: unknown
@@ -31,8 +38,10 @@ export const declaresTypescript = (text: string): boolean => {
   return ['devDependencies', 'dependencies'].some(key => {
     const deps = record[key]
     if (typeof deps !== 'object' || deps === null) return false
-    const value = (deps as Record<string, unknown>)['typescript']
-    return value !== undefined && value !== null && value !== false
+    return TYPESCRIPT_PACKAGES.some(name => {
+      const value = (deps as Record<string, unknown>)[name]
+      return value !== undefined && value !== null && value !== false
+    })
   })
 }
 

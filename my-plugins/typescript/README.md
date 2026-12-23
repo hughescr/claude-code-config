@@ -1,14 +1,10 @@
 # TypeScript Plugin
 
-TypeScript-specific development tools for Claude Code.
-
-## Skills
-
-- **typescript-quality**: TypeScript-specific quality standards (type checking, strict mode, TSDoc)
+A compiler guard and a language server for TypeScript projects. Craig's rules for TypeScript work are not here: craig-core loads its `TYPESCRIPT.md` in the projects that this plugin's guard applies in.
 
 ## Hooks
 
-- **Per-file compiler guard** (mod): prevents running `tsc` or `tsrs` with individual file arguments (both ignore the project's `tsconfig.json` when given files, so they need full project context). `tsrs-lint` and path-qualified invocations such as `./node_modules/.bin/tsc` are not matched. It is a hooks module (`hooks/register.ts`, with the logic in `hooks/guard.ts`), declared under `modules` in `hooks/hooks.json`. A mod loads only while Claude Code's hooks-modules feature flag is on, so the guard is absent in a process where the flag is off. `~/.claude/settings.json` enables this plugin in every session, so the guard applies only in a TypeScript project: `tsconfig.json`, or a `typescript` dependency in `package.json`, in the command's directory, the session's directory or the repository root of either, or a `.claude-mixins` file with the line `typescript` in the command's or the session's directory. A command that may run elsewhere (the word `cd` or `pushd` anywhere, also inside quotes as in `bash -lc "cd sub && ..."`, or a `-C`, `--cwd`, `--prefix`, `--dir`, `--chdir`, `--project`, `--filter` or `-F` flag) is always judged. Elsewhere it lets the command through. It checks in-process, only for a command it judges, once per main-loop turn; when the check fails, a marker file is over 1 MiB, or the hook throws, it applies. If the hook runs past the engine's time budget, the engine asks the hook's `.catch` handler, which applies the guard; that answer stands if it comes within the engine's grace period, and otherwise the command goes through. See `my-plugins/MODS-ACTIVATION.md`.
+- **Per-file compiler guard** (mod): prevents running `tsc` or `tsrs` with individual file arguments (both ignore the project's `tsconfig.json` when given files, so they need full project context). `tsrs-lint` and path-qualified invocations such as `./node_modules/.bin/tsc` are not matched. It is a hooks module (`hooks/register.ts`, with the logic in `hooks/guard.ts`), declared under `modules` in `hooks/hooks.json`. A mod loads only while Claude Code's hooks-modules feature flag is on, so the guard is absent in a process where the flag is off. `~/.claude/settings.json` enables this plugin in every session, so the guard applies only in a TypeScript project: `tsconfig.json`, or a `package.json` that declares `typescript` or `tsrs` in `dependencies` or `devDependencies`, in the command's directory, the session's directory or the repository root of either, or a `.claude-mixins` file with the line `typescript` in the command's or the session's directory. A command that may run elsewhere (the word `cd` or `pushd` anywhere, also inside quotes as in `bash -lc "cd sub && ..."`, or a `-C`, `--cwd`, `--prefix`, `--dir`, `--chdir`, `--project`, `--filter` or `-F` flag) is always judged. Elsewhere it lets the command through. It checks in-process, only for a command it judges, once per main-loop turn; when the check fails, a marker file is over 1 MiB, or the hook throws, it applies. If the hook runs past the engine's time budget, the engine asks the hook's `.catch` handler, which applies the guard; that answer stands if it comes within the engine's grace period, and otherwise the command goes through. See `my-plugins/MODS-ACTIVATION.md`.
 - **ts-lsp-check** (SessionStart): reports the language-server choice, only when it is not the project's own server (see below)
 
 ## Language server that follows the project
@@ -51,7 +47,7 @@ jq is used to read `package.json` when present. Without it the launcher splits t
 
 ### Startup notice
 
-`hooks/ts-lsp-check.sh` runs at `SessionStart`. Outside a TypeScript project (the workspace has no `tsconfig.json`, no `package.json` holding the string `"typescript"` anywhere, and no `.claude-mixins` line `typescript`) it exits at once, silent, with no process started. Otherwise it runs the same resolution (about 25 ms). It prints nothing when the server the project declares was found. On a fallback, or when no server works, it prints a `systemMessage` (shown to you in the terminal) and the same text as `additionalContext` (so Claude can explain diagnostics that disagree with the project's TypeScript). It always exits 0.
+`hooks/ts-lsp-check.sh` runs at `SessionStart`. Outside a TypeScript project (the workspace has no `tsconfig.json`, no `package.json` holding the string `"typescript"` or `"tsrs"` anywhere, and no `.claude-mixins` line `typescript`) it exits at once, silent, with no process started. Otherwise it runs the same resolution (about 25 ms). It prints nothing when the server the project declares was found. On a fallback, or when no server works, it prints a `systemMessage` (shown to you in the terminal) and the same text as `additionalContext` (so Claude can explain diagnostics that disagree with the project's TypeScript). It always exits 0.
 
 ### One server per extension
 
@@ -67,7 +63,7 @@ Claude Code gives each file extension one server: when two enabled plugins claim
 
 ## Usage
 
-This plugin loads in every session, and its guard and SessionStart notice act only in a TypeScript project. The `javascript` plugin's skills (Bun, testing standards, Stryker) apply to TypeScript too.
+This plugin loads in every session, and its guard and SessionStart notice act only in a TypeScript project.
 
 ## Code Navigation (LSP)
 

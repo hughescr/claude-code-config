@@ -183,19 +183,21 @@ for SH in "${SHELLS[@]}"; do
   # The real files: the notice, then MAIN-CLAUDE.md, under the cap.
   run "$SH" "$IN" "$P" HOME="$FIX/home_repo"
   has "real plugin: notice and MAIN-CLAUDE.md" "Mods are off, so craig-core loaded only what follows." "<!-- craig-core: MAIN-CLAUDE.md -->" "$MAIN_FIRST" "The rest is in $INSTR/: read ROUTING.md"
-  for f in ROUTING.md GIT.md GIT-MAIN.md CODE.md CODE-MAIN.md CODE-SUBAGENT.md SUBAGENT-CLAUDE.md COMMON-CLAUDE.md; do
+  for f in ROUTING.md GIT.md GIT-MAIN.md CODE.md CODE-MAIN.md CODE-SUBAGENT.md TYPESCRIPT.md HUGO.md SUBAGENT-CLAUDE.md COMMON-CLAUDE.md; do
     if [ ! -f "$INSTR/$f" ]; then bad "the notice names $f, which does not exist"; fi
   done
 
   # The briefing for sub-agents: the absolute folder, SUBAGENT, COMMON where
-  # it is not native, GIT and CODE by the sub-agent's own directory.
+  # it is not native, and the project types' files by the sub-agent's own directory.
   BRIEF="The rest is in $INSTR/: read ROUTING.md"
   CHILD="tell each in its brief to read, from that folder, SUBAGENT-CLAUDE.md,"
-  CHILD_TYPES="and by its own directory GIT.md in a git repository and CODE.md and CODE-SUBAGENT.md in a code project, before it starts."
+  SESSION_TYPES="GIT.md and GIT-MAIN.md in a git repository, CODE.md and CODE-MAIN.md in a code project (package.json etc.), TYPESCRIPT.md in a TypeScript one, HUGO.md in a Hugo site."
+  CHILD_TYPES="and by its own directory GIT.md, CODE.md with CODE-SUBAGENT.md, TYPESCRIPT.md and HUGO.md, before it starts."
   run "$SH" "$IN" "$P" HOME="$FIX/home_none"
-  has "not native: sub-agents are told to read COMMON, GIT and CODE too, from the absolute folder" "$BRIEF" "$CHILD COMMON-CLAUDE.md, $CHILD_TYPES"
+  has "the session is told which files go with git, code, TypeScript and Hugo projects" "$SESSION_TYPES"
+  has "not native: sub-agents are told to read COMMON and the project types' files too, from the absolute folder" "$BRIEF" "$CHILD COMMON-CLAUDE.md, $CHILD_TYPES"
   run "$SH" "$IN" "$P" HOME="$FIX/home_copy"
-  has "native: sub-agents are told to read SUBAGENT, GIT and CODE" "$BRIEF" "$CHILD $CHILD_TYPES"
+  has "native: sub-agents are told to read SUBAGENT and the project types' files" "$BRIEF" "$CHILD $CHILD_TYPES"
   lacks "native: sub-agents are not told to read COMMON" "COMMON-CLAUDE.md,"
   # Without native COMMON the real files still give MAIN in full.
   run "$SH" "$IN" "$P" HOME="$FIX/home_none"

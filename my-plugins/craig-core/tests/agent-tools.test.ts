@@ -194,7 +194,7 @@ describe('.claude-mixins keeps a server', () => {
     world(on, { mixins: { [CODE]: 'mcp:*' } })
     expect(await offered($, CONNECTOR)).toBe(true)
   })
-  for (const [name, isKept] of [['code', false], ['generic-dev', false], ['codex', true], ['generic-devx', true]] as const) {
+  for (const [name, isKept] of [['code', false], ['generic-dev', false], ['codex', true], ['generic-devx', true], ['hugo', true], ['typescript', true]] as const) {
     test(`the line ${name} ${isKept ? 'does not make' : 'makes'} a folder a code project here too`, async ($, on) => {
       world(on, { root: PLAIN, mixins: { [PLAIN]: name } })
       expect(await offered($, CONNECTOR)).toBe(isKept)
@@ -229,6 +229,8 @@ describe('on failure nothing is hidden, and the log says so', () => {
       { root: PLAIN, mixins: { [PLAIN]: 'code' }, unreadable: [`${PLAIN}/Cargo.toml`] },
       'could not tell which MCP servers',
     ],
+    ['package.json is over 1 MiB', { huge: [`${CODE}/package.json`] }, 'could not detect the project type'],
+    ['a Hugo configuration cannot be checked', { unreadable: [`${CODE}/hugo.toml`] }, 'could not detect the project type'],
     [
       '.claude-mixins is over 1 MiB',
       { mixins: { [CODE]: 'code' }, huge: [`${CODE}/.claude-mixins`] },

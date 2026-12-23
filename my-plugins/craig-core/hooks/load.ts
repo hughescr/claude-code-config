@@ -10,15 +10,18 @@ import {
   COMMON_FILE,
   type Detection,
   EVERY_SERVER,
+  HUGO_CONFIG_FILES,
   INSTRUCTIONS_DIR,
   MIXINS_FILE,
-  MIXINS_FILE_LIMIT,
   PROJECT_FILE,
   PROJECT_FILE_LIMIT,
   PROJECT_TYPE_NAMES,
   type ProjectKind,
   type Role,
+  SMALL_FILE_LIMIT,
+  TSCONFIG_FILE,
   availabilityLine,
+  declaresTypescript,
   effortLine,
   everything,
   fileHeader,
@@ -26,12 +29,15 @@ import {
   isCrossFamilyAgentFile,
   isXcodeProject,
   namesCode,
+  namesHugo,
+  namesTypescript,
   parseAgentServers,
   projectSection,
   projectSkipped,
   sameText,
   section,
   unreadable,
+  withReferencePath,
 } from './loadout'
 
 type Dollar = EngineInterface
@@ -68,14 +74,19 @@ export function warnQuietly($: Dollar, text: string): void {
   }
 }
 
-/** Reads the named instruction files in one batch. A file that cannot be read carries the `unreadable` line. */
+/**
+ * Reads the named instruction files in one batch, with the path of their reference folder filled in. A file that
+ * cannot be read carries the `unreadable` line.
+ */
 export async function readInstructions($: Dollar, names: readonly string[]): Promise<Loaded[]> {
   const dir = instructionsDir($)
   const reads = await Promise.allSettled(names.map(name => $.fs.read(`${dir}/${name}`)))
   return names.map((name, i) => {
     const path = `${dir}/${name}`
     const read = reads[i]
-    if (read?.status === 'fulfilled') return { name, path, text: typeof read.value === 'string' ? read.value : '', isRead: true }
+    if (read?.status === 'fulfilled') {
+      return { name, path, text: typeof read.value === 'string' ? withReferencePath(read.value, dir) : '', isRead: true }
+    }
     const why = reason(read?.status === 'rejected' ? read.reason : 'no answer')
     warn($, `could not read ${path}: ${why}`)
     return { name, path, text: unreadable(path, why), isRead: false }
@@ -104,23 +115,44 @@ async function hasCodeMarker($: Dollar, dirs: readonly string[]): Promise<boolea
 }
 
 /**
- * The text of a directory's own `.claude-mixins`; undefined when there is none. Rejects when it cannot be read or is
- * over `MIXINS_FILE_LIMIT`: such a file is never read in part.
+ * A small file's text; undefined when there is none. Rejects when it cannot be read or is over `SMALL_FILE_LIMIT`:
+ * such a file is never read in part.
  */
-async function readMixinsFile($: Dollar, dir: string): Promise<string | undefined> {
-  const path = `${dir}/${MIXINS_FILE}`
+async function readSmallFile($: Dollar, path: string): Promise<string | undefined> {
   if (!(await $.fs.exists(path))) return undefined
   const stat = await $.fs.stat(path)
   if (stat.kind === 'dir') return undefined
-  if (stat.size > MIXINS_FILE_LIMIT) throw new Error(`${path} is over ${MIXINS_FILE_LIMIT} bytes`)
+  if (stat.size > SMALL_FILE_LIMIT) throw new Error(`${path} is over ${SMALL_FILE_LIMIT} bytes`)
   const text = await $.fs.read(path)
   return typeof text === 'string' ? text : ''
 }
 
-/** True when the directory's own `.claude-mixins` makes it a code project. */
-async function isForcedCode($: Dollar, dir: string): Promise<boolean> {
-  const text = await readMixinsFile($, dir)
-  return text !== undefined && namesCode(text)
+/** The text of a directory's own `.claude-mixins`; undefined when there is none. */
+async function readMixinsFile($: Dollar, dir: string): Promise<string | undefined> {
+  return readSmallFile($, `${dir}/${MIXINS_FILE}`)
+}
+
+/** True when the `package.json` in `dir` declares a TypeScript compiler. */
+async function declaresCompiler($: Dollar, dir: string): Promise<boolean> {
+  const text = await readSmallFile($, `${dir}/package.json`)
+  return text !== undefined && declaresTypescript(text)
+}
+
+/** True when one of `dirs` has a `tsconfig.json` or a `package.json` that declares a TypeScript compiler. */
+async function hasTypescript($: Dollar, dirs: readonly string[]): Promise<boolean> {
+  return firstTrue(dirs.flatMap(dir => [isMarkerFile($, `${dir}/${TSCONFIG_FILE}`), declaresCompiler($, dir)]))
+}
+
+/** True when a Hugo configuration is in one of `dirs`: every fixed name is checked at once, and the first hit answers. */
+async function hasHugoConfig($: Dollar, dirs: readonly string[]): Promise<boolean> {
+  return firstTrue(dirs.flatMap(dir => HUGO_CONFIG_FILES.map(name => isMarkerFile($, `${dir}/${name}`))))
+}
+
+/** Whether a type applies: its `.claude-mixins` line decides, else its markers. Throws when only a failed check could tell. */
+const applies = (isNamed: boolean, marked: PromiseSettledResult<boolean>): boolean => {
+  if (isNamed) return true
+  if (marked.status === 'rejected') throw marked.reason
+  return marked.value
 }
 
 /**
@@ -137,15 +169,21 @@ async function detectNow($: Dollar, dir: string): Promise<Detection> {
   try {
     const copy = await $.vcs.detect({ path: dir })
     const dirs = copy !== null && copy.root !== dir ? [dir, copy.root] : [dir]
-    const [forced, marked, servers] = await Promise.allSettled([
-      isForcedCode($, dir),
+    const [own, marked, typescriptMarked, hugoMarked, servers] = await Promise.allSettled([
+      readMixinsFile($, dir),
       hasCodeMarker($, dirs),
+      hasTypescript($, dirs),
+      hasHugoConfig($, dirs),
       namedServers($, copy?.mainRoot == null || dirs.includes(copy.mainRoot) ? dirs : [...dirs, copy.mainRoot]),
     ])
-    if (forced.status === 'rejected') throw forced.reason
-    if (!forced.value && marked.status === 'rejected') throw marked.reason
-    const code = forced.value || (marked.status === 'fulfilled' && marked.value)
-    const kind: ProjectKind = { git: copy?.vcs === 'git', code }
+    if (own.status === 'rejected') throw own.reason
+    const mixins = own.value ?? ''
+    const kind: ProjectKind = {
+      git: copy?.vcs === 'git',
+      code: applies(namesCode(mixins), marked),
+      typescript: applies(namesTypescript(mixins), typescriptMarked),
+      hugo: applies(namesHugo(mixins), hugoMarked),
+    }
     if (marked.status === 'fulfilled' && servers.status === 'fulfilled') return { kind, agentServers: servers.value }
     // Any doubt about this directory leaves route agents every MCP server.
     const doubt = [servers, marked].find((result): result is PromiseRejectedResult => result.status === 'rejected')
@@ -160,9 +198,10 @@ async function detectNow($: Dollar, dir: string): Promise<Detection> {
 /**
  * Detects a directory: its project types, and the MCP servers its project leaves to route agents. Git when
  * `$.vcs.detect` finds a git working copy (a subdirectory and a worktree included); code when a marker is in the
- * directory or at the working copy's root, or the directory's own `.claude-mixins` has the line `code`. When the
- * project type cannot be told, the directory counts as every type and hides no MCP server, so an error loads more
- * and hides nothing. With `cache`, a directory is detected once until the cache is cleared; `fresh` detects again
+ * directory or at the working copy's root, or the directory's own `.claude-mixins` has the line `code`; TypeScript
+ * likewise, by `tsconfig.json`, a `package.json` that declares `typescript` or `tsrs`, or the line `typescript`; Hugo
+ * by a Hugo configuration or the line `hugo`. When a project type cannot be told, the directory counts as every type
+ * and hides no MCP server, so an error loads more and hides nothing. With `cache`, a directory is detected once until the cache is cleared; `fresh` detects again
  * regardless and keeps the new answer, for the events that must see the directory as it is now (a sub-agent's
  * start, a session's start, clear or compact).
  */
@@ -181,7 +220,7 @@ export async function detect($: Dollar, dir: string, cache?: DetectCache, fresh 
 
 export const sameKind = (a: ProjectKind, b: ProjectKind): boolean => PROJECT_TYPE_NAMES.every(type => a[type] === b[type])
 
-/** `git=true code=false`, for the debug log. */
+/** `git=true code=false typescript=false hugo=false`, for the debug log. */
 export const describeKind = (kind: ProjectKind): string => PROJECT_TYPE_NAMES.map(type => `${type}=${kind[type]}`).join(' ')
 
 /** The lines computed for this session: cross-family availability, and the effort fallback off the CLI. */

@@ -1,6 +1,6 @@
 {
   "name": "typescript",
-  "description": "TypeScript-specific development tools - type checking, strict mode, TSDoc, and a language server that follows the project's own TypeScript version",
+  "description": "For TypeScript projects: a guard against compiler runs on single files, and a language server that follows the project's own TypeScript version",
   "lspServers": {
     "typescript": {
       "command": "${CLAUDE_PLUGIN_ROOT}/scripts/ts-lsp",

@@ -520,6 +520,10 @@ build_fixtures() {
   add_pkg "$d" "{\"devDependencies\":{\"typescript\"	:\"^7\"}}"
   nw hook_pkg_newline
   add_pkg "$d" "{\"devDependencies\":{\"typescript\"${nl}:\"^7\"}}"
+  nw hook_pkg_tsrs
+  add_pkg "$d" '{"devDependencies":{"tsrs":"^7.1.0"}}'
+  nw hook_pkg_tsrs_lint
+  add_pkg "$d" '{"devDependencies":{"tsrs-lint":"1"}}'
   nw hook_mixins_suffix
   wf "$d/.claude-mixins" "typescript2${nl}typescript!${nl}"
   nw hook_mixins
@@ -727,7 +731,7 @@ suite() { # SHELL PATH-BASE LABEL FULL(1|0) JQ(1|0)
   exf "declared catalog: reference, nothing installed" declcat "" none no classic
   exf "declared npm: alias to 6, nothing installed" declalias6 "" none no classic
   ex "package.json without typescript" nots "" none no unknown
-  f_has "package.json without typescript: hint" "$o_hint" "npm install -D typescript@7"
+  f_has "package.json without typescript: hint" "$o_hint" "bun add -dtypescript@7"
   ex "no package.json, no node_modules" nopkg "" none no unknown
   exf "no package.json, tsc 7 on PATH" nopkg ":$FIX/g_tsc7" tsc7-path no unknown
 
@@ -889,7 +893,7 @@ o=$HO
 eq "hook: fallback exits 0" "$hrc" 0
 has "hook: fallback names the kind" "$o" tsc7-path
 has "hook: fallback names the command" "$o" "$FIX/g_tsc7/tsc --lsp --stdio"
-has "hook: fallback says what to install" "$o" "npm install -D typescript-language-server"
+has "hook: fallback says what to install" "$o" "bun add -dtypescript-language-server"
 has "hook: fallback is a SessionStart hookSpecificOutput" "$o" '"hookEventName":"SessionStart"'
 if [ "$HAVE_JQ" = 1 ]; then
   if printf '%s' "$o" | jq -e . >/dev/null 2>&1; then ok "hook: fallback output is valid JSON"; else bad "hook: fallback output is valid JSON"; fi
@@ -923,13 +927,13 @@ if [ "$HAVE_JQ" = 1 ]; then
 fi
 
 # outside a TypeScript project the hook says nothing and never runs the launcher
-for p in hook_plain hook_pkg_nots hook_mixins_other hook_mixins_suffix; do
+for p in hook_plain hook_pkg_nots hook_pkg_tsrs_lint hook_mixins_other hook_mixins_suffix; do
   rm -f "$FIX/spy-ran"
   run_hook "$W/$p" "$PB" "$FIX/spyroot"
   eq "hook: $p is no TypeScript project -> silent exit 0" "$hrc$HO$HE" "0"
   if [ -e "$FIX/spy-ran" ]; then bad "hook: $p does not run the launcher"; else ok "hook: $p does not run the launcher"; fi
 done
-for p in hook_mixins hook_mixins_crlf hook_tsconfig hook_pkg_spaces hook_pkg_tab hook_pkg_newline; do
+for p in hook_mixins hook_mixins_crlf hook_tsconfig hook_pkg_tsrs hook_pkg_spaces hook_pkg_tab hook_pkg_newline; do
   rm -f "$FIX/spy-ran"
   run_hook "$W/$p" "$PB" "$FIX/spyroot"
   if [ -e "$FIX/spy-ran" ]; then ok "hook: $p is a TypeScript project -> the launcher runs"; else bad "hook: $p is a TypeScript project -> the launcher runs"; fi

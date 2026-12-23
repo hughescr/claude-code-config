@@ -1,7 +1,0 @@
-{
-  "name": "git-guard",
-  "description": "Denies Bash git commands that discard uncommitted work (checkout --, restore, reset --hard, clean -f)",
-  "author": {
-    "name": "hughescr"
-  }
-}

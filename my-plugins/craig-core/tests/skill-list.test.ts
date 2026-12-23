@@ -12,7 +12,7 @@ const SHIP = '- ship-local (ship): Commit and push. - Never call it yourself: on
 const LIST = [
   LEAD,
   '',
-  '- hugo:hugo-build: Build Hugo site for production with validation',
+  '- zellij:zellij: Run long-lived commands in Zellij',
   BRIEFING,
   '- claude-api: Reference for the Claude API.',
   'TRIGGER — read FIRST: whenever the prompt names Claude.',
@@ -25,10 +25,10 @@ const LIST = [
   '',
   'This list is shortened to save room: a description that ends in … is cut there.',
 ].join('\n')
-const SHORT = [LEAD, SKILL_NAMES_NOTE, 'hugo:hugo-build, claude-api, apps/web:deploy, anthropic-skills:pdf, bare', `${BRIEFING}\n${SHIP}`].join('\n\n')
+const SHORT = [LEAD, SKILL_NAMES_NOTE, 'zellij:zellij, claude-api, apps/web:deploy, anthropic-skills:pdf, bare', `${BRIEFING}\n${SHIP}`].join('\n\n')
 
 // The synced skill is left out, as the engine's own command list leaves it out.
-const COMMANDS = ['hugo:hugo-build', 'craig-core:gpt-briefing', 'claude-api', 'ship-local', 'apps/web:deploy', 'bare', 'a', 'b', 'c', 'help']
+const COMMANDS = ['zellij:zellij', 'craig-core:gpt-briefing', 'claude-api', 'ship-local', 'apps/web:deploy', 'bare', 'a', 'b', 'c', 'help']
 const shorten = (text: string): string | undefined => shortenSkillList(text, new Set(COMMANDS))
 
 function world(on: On, listFails = false, commandsFail = false): string[] {

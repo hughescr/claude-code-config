@@ -34,12 +34,12 @@ if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -qF 'budget: every component is 
 else
   bad "the real budget: rc=$rc: $out"
 fi
-for needle in 'main      base' 'subagent  +code' 'worst case'; do
+for needle in 'main      base' 'subagent  +code' 'subagent  +typescript' 'subagent  +hugo' 'worst case'; do
   if printf '%s' "$out" | grep -qF -- "$needle"; then ok "the table shows \"$needle\""; else bad "the table lacks \"$needle\""; fi
 done
 
 BIG=99999
-TYPES='"git": { "main": '$BIG', "subagent": '$BIG' }, "code": { "main": '$BIG', "subagent": '$BIG' }'
+TYPES='"git": { "main": '$BIG', "subagent": '$BIG' }, "code": { "main": '$BIG', "subagent": '$BIG' }, "typescript": { "main": '$BIG', "subagent": '$BIG' }, "hugo": { "main": '$BIG', "subagent": '$BIG' }'
 expect_fail string '{ "base": { "main": "lots", "subagent": '$BIG' }, "types": { '"$TYPES"' } }' 'base.main in'
 expect_fail negative '{ "base": { "main": -1, "subagent": '$BIG' }, "types": { '"$TYPES"' } }' 'a limit is a whole number of characters, 0 or more'
 expect_fail fraction '{ "base": { "main": '$BIG', "subagent": 1.5 }, "types": { '"$TYPES"' } }' 'base.subagent in'

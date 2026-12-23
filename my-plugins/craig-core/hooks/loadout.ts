@@ -28,6 +28,8 @@ export const ROLE_BASE: Readonly<Record<Role, readonly string[]>> = {
 export const PROJECT_TYPES = {
   git: { shared: 'GIT.md', main: ['GIT-MAIN.md'], subagent: [] },
   code: { shared: 'CODE.md', main: ['CODE-MAIN.md'], subagent: ['CODE-SUBAGENT.md'] },
+  typescript: { shared: 'TYPESCRIPT.md', main: [], subagent: [] },
+  hugo: { shared: 'HUGO.md', main: [], subagent: [] },
 } as const satisfies Record<string, { shared: string; main: readonly string[]; subagent: readonly string[] }>
 
 export type ProjectType = keyof typeof PROJECT_TYPES
@@ -75,6 +77,17 @@ export const CODE_MARKER_FILES: readonly string[] = [
 export const CODE_MARKER_DIR_SUFFIX = '.xcodeproj'
 
 /**
+ * A Hugo project's configuration, any one of these. The same list as `HUGO_CONFIG_FILES` in the hugo plugin's
+ * `hooks/project.ts`, which its deploy guard applies by; `tests/hugo-markers.test.sh` checks that they are equal.
+ */
+export const HUGO_CONFIG_FILES: readonly string[] = [
+  'hugo.toml',
+  'hugo/hugo.toml',
+  'config/_default/hugo.toml',
+  'config/_default/config.toml',
+]
+
+/**
  * Everything detection tells of one directory: its project types, and the MCP servers that its project's
  * `.claude-mixins` leaves to route agents (`*`: every server).
  */
@@ -84,13 +97,14 @@ export type Detection = {
 }
 
 /**
- * A project's own file with one entry per line. craig-core reads two kinds: a line of `CODE_NAMES`, and
- * `mcp:<server>`. Other plugins read the same file for their own names, so any other line is ignored.
+ * A project's own file with one entry per line. craig-core reads four kinds: a line of `CODE_NAMES`,
+ * `TYPESCRIPT_NAME`, `HUGO_NAME`, and `mcp:<server>`. Other plugins read the same file for their own names, so any
+ * other line is ignored.
  */
 export const MIXINS_FILE = '.claude-mixins'
 
-/** The largest `.claude-mixins` read, in bytes; a larger one counts as unreadable, never read in part. */
-export const MIXINS_FILE_LIMIT = 1_048_576
+/** The largest `.claude-mixins` or `package.json` read, in bytes; a larger one counts as unreadable, never read in part. */
+export const SMALL_FILE_LIMIT = 1_048_576
 
 /** The lines that make a directory a code project, whatever its markers say; `generic-dev` is the older spelling. */
 const CODE_NAMES: readonly string[] = ['code', 'generic-dev']
@@ -100,6 +114,51 @@ const mixinsEntries = (text: string): string[] => text.split(/\r?\n/u).map(line 
 
 /** True when a `.claude-mixins` text makes its directory a code project. */
 export const namesCode = (text: string): boolean => mixinsEntries(text).some(entry => CODE_NAMES.includes(entry))
+
+/**
+ * The file whose presence makes a TypeScript project. It, `TYPESCRIPT_PACKAGES`, `TYPESCRIPT_NAME` and
+ * `declaresTypescript` are the same as in the typescript plugin's `hooks/project.ts`, which its guard applies by;
+ * `tests/typescript-markers.test.sh` checks that they agree.
+ */
+export const TSCONFIG_FILE = 'tsconfig.json'
+
+/** The compilers whose declaration in a `package.json` makes a TypeScript project. */
+export const TYPESCRIPT_PACKAGES: readonly string[] = ['typescript', 'tsrs']
+
+/** The line that makes a directory a TypeScript project. */
+export const TYPESCRIPT_NAME = 'typescript'
+
+/** True when a `.claude-mixins` text makes its directory a TypeScript project. */
+export const namesTypescript = (text: string): boolean => mixinsEntries(text).includes(TYPESCRIPT_NAME)
+
+/**
+ * True when a `package.json` text declares one of `TYPESCRIPT_PACKAGES` in `dependencies` or `devDependencies` (any
+ * value but null or false). Text that is not JSON declares nothing.
+ */
+export const declaresTypescript = (text: string): boolean => {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text.replace(/^\uFEFF/u, ''))
+  } catch {
+    return false
+  }
+  if (typeof parsed !== 'object' || parsed === null) return false
+  const record = parsed as Record<string, unknown>
+  return ['devDependencies', 'dependencies'].some(key => {
+    const deps = record[key]
+    if (typeof deps !== 'object' || deps === null) return false
+    return TYPESCRIPT_PACKAGES.some(name => {
+      const value = (deps as Record<string, unknown>)[name]
+      return value !== undefined && value !== null && value !== false
+    })
+  })
+}
+
+/** The line that makes a directory a Hugo project; the hugo plugin's guard reads the same one. */
+export const HUGO_NAME = 'hugo'
+
+/** True when a `.claude-mixins` text makes its directory a Hugo project. */
+export const namesHugo = (text: string): boolean => mixinsEntries(text).includes(HUGO_NAME)
 
 /** The tools the `tool.offer` hook looks at: those of an MCP server. */
 export const MCP_TOOL = /^mcp__/u
@@ -196,6 +255,13 @@ export const startFiles = (role: Role, here: ProjectKind, session: ProjectKind):
 export const everyType = (value: boolean): ProjectKind =>
   Object.fromEntries(PROJECT_TYPE_NAMES.map(type => [type, value])) as ProjectKind
 
+/** How an instruction file names the folder of its reference files, which are read only when needed. */
+export const REFERENCE_FOLDER = '`reference/`'
+
+/** An instruction text with its reference folder given by absolute path: `dir` is the instructions folder it came from. */
+export const withReferencePath = (text: string, dir: string): string =>
+  text.replaceAll(REFERENCE_FOLDER, () => `\`${dir}/reference/\``)
+
 /** The comment that leads each injected file, as the shell hook framed them. */
 export const fileHeader = (name: string): string => `<!-- craig-core: ${name} -->`
 
@@ -250,7 +316,12 @@ export const recoveryNotice = (
   byType: Partial<Readonly<Record<ProjectType, readonly string[]>>>,
 ): string => {
   const path = (name: string): string => `${dir}/${name}`
-  const where: Readonly<Record<ProjectType, string>> = { git: 'in a git repository', code: 'in a code project' }
+  const where: Readonly<Record<ProjectType, string>> = {
+    git: 'in a git repository',
+    code: 'in a code project',
+    typescript: 'in a TypeScript project',
+    hugo: 'in a Hugo project',
+  }
   const typed = PROJECT_TYPE_NAMES.flatMap(type => {
     const names = byType[type] ?? []
     return names.length === 0 ? [] : [`${where[type]}, also ${names.map(path).join(' and ')}`]
@@ -265,7 +336,7 @@ export const RECOVERY = {
       "its shared instructions into this conversation",
       dir,
       [`${COMMON_FILE} (unless your CLAUDE.md already holds it)`],
-      { git: [PROJECT_TYPES.git.shared], code: [PROJECT_TYPES.code.shared] },
+      Object.fromEntries(PROJECT_TYPE_NAMES.map(type => [type, [PROJECT_TYPES[type].shared]])),
     ),
   main: (dir: string): string =>
     recoveryNotice('its main-session instructions', dir, ROLE_BASE.main, {
@@ -277,7 +348,12 @@ export const RECOVERY = {
       'its sub-agent instructions',
       dir,
       [...ROLE_BASE.subagent, `${COMMON_FILE} (unless your CLAUDE.md already holds it)`, `${ROUTING_FILE} (before your first Agent call)`],
-      { git: [PROJECT_TYPES.git.shared], code: [PROJECT_TYPES.code.shared, ...PROJECT_TYPES.code.subagent] },
+      {
+        git: [PROJECT_TYPES.git.shared],
+        code: [PROJECT_TYPES.code.shared, ...PROJECT_TYPES.code.subagent],
+        typescript: [PROJECT_TYPES.typescript.shared],
+        hugo: [PROJECT_TYPES.hugo.shared],
+      },
     ),
 } as const
 

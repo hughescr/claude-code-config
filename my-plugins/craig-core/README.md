@@ -5,11 +5,11 @@ Code tab, the Claude app (chat and Cowork), and cloud sessions.
 
 | Part | Contents |
 |---|---|
-| `instructions/` | `COMMON-CLAUDE.md` (the global CLAUDE.md), `MAIN-CLAUDE.md` (main session), `SUBAGENT-CLAUDE.md` (sub-agents), `ROUTING.md` (the routing and pairing tables), `GIT.md`, `GIT-MAIN.md` (git repositories), `CODE.md`, `CODE-MAIN.md`, `CODE-SUBAGENT.md` (code projects), and `budget.json` (their character budgets). Each rule lives in exactly one file. |
+| `instructions/` | `COMMON-CLAUDE.md` (the global CLAUDE.md), `MAIN-CLAUDE.md` (main session), `SUBAGENT-CLAUDE.md` (sub-agents), `ROUTING.md` (the routing and pairing tables), `GIT.md`, `GIT-MAIN.md` (git repositories), `CODE.md`, `CODE-MAIN.md`, `CODE-SUBAGENT.md` (code projects), `TYPESCRIPT.md` (TypeScript projects), `HUGO.md` (Hugo projects), and `budget.json` (their character budgets). `reference/` holds `LINT.md`, `TESTING.md` and `STRYKER.md`, the detail behind `TYPESCRIPT.md`: they never load by themselves, and `TYPESCRIPT.md` says when to read each. |
 | `hooks/` | The hooks module `register.ts` (with `load.ts` and `loadout.ts`), which loads the instructions, checks every Agent call's route and effort, and hides MCP tools from route agents in code projects; `inject-instructions.sh`, the SessionStart fallback for sessions without mods; `clean-session-env.sh`, run at SessionEnd. Command hooks run only at session start and end. |
 | `agents/` | The Claude route agents (`opus`, `sonnet`, `haiku`, `fable`: one per model, pinning the model and no effort) and `craig-core:project-steward` (pins both). Plugin agents are namespaced: `subagent_type: "craig-core:sonnet", effort: "high"`. |
-| `skills/` | `my-writing-style` (invoked as `craig-core:my-writing-style`), `routing-refresh` (Craig runs `/routing-refresh`; its `EVIDENCE.md` holds the facts behind the routes and the rarer routing rows), and `gpt-briefing` (how to brief `gpt-sol` and `gpt-astra`; MAIN-CLAUDE.md tells the orchestrator to load it before the first brief to either model). |
-| `tests/` | `instructions.test.ts` (instructions and project detection), `agent-tools.test.ts` (the MCP servers of route agents), `route-effort.test.ts` and the other `*.test.ts` files (the module, under `claude plugin test`), `budget.ts` (the instruction budgets, under bun) and `budget.test.sh` (its checks of a broken budget file), `inject-instructions.test.sh`, `routes.test.sh` (the route list against the agent files and ROUTING.md), `clean-session-env.test.sh`. |
+| `skills/` | `my-writing-style` (invoked as `craig-core:my-writing-style`), `routing-refresh` (Craig runs `/routing-refresh`; its `EVIDENCE.md` holds the facts behind the routes and the rarer routing rows), and `gpt-briefing` (how to brief `gpt-sol` and `gpt-astra`; ROUTING.md says to load it before briefing either model). |
+| `tests/` | `instructions.test.ts` (instructions and project detection), `agent-tools.test.ts` (the MCP servers of route agents), `route-effort.test.ts` and the other `*.test.ts` files (the module, under `claude plugin test`), `budget.ts` (the instruction budgets, under bun) and `budget.test.sh` (its checks of a broken budget file), `inject-instructions.test.sh`, `routes.test.sh` (the route list against the agent files and ROUTING.md), `hugo-markers.test.sh` (the Hugo detection list against the hugo plugin's), `typescript-markers.test.sh` (the TypeScript detection against the typescript plugin's, the reference files, and the one TypeScript line of `COMMON-CLAUDE.md`), `clean-session-env.test.sh`. |
 
 The cross-family route agents (`gpt-*`, `deepseek-*`) are not here: they live in `~/.claude/agents/` on Craig's Mac,
 because they only work through the local utraque proxy. ROUTING.md's Route availability rule says when they may be
@@ -28,33 +28,43 @@ Each file is loaded only for the role and project type it applies to:
 | `GIT-MAIN.md` | yes | no | in a git repository |
 | `CODE.md` | yes | yes | in a code project |
 | `CODE-MAIN.md` / `CODE-SUBAGENT.md` | main / sub-agent | | in a code project |
+| `TYPESCRIPT.md` | yes | yes | in a TypeScript project |
+| `HUGO.md` | yes | yes | in a Hugo project |
 
 A git repository is any folder `$.vcs.detect` places in a git working copy (a subdirectory or a worktree too). A code
 project has a marker file in the folder or at the repository root: `package.json`, `tsconfig.json`, `Cargo.toml`,
 `go.mod`, `Package.swift`, `*.xcodeproj`, `CMakeLists.txt`, `compile_commands.json`, `pyproject.toml`, `deno.json`
 or `bunfig.toml` (a directory of one of those names does not count), or the folder's own `.claude-mixins` file has the
-line `code`. The fixed names are checked all at once and the first hit answers; a folder is listed only to look for
-`*.xcodeproj`. Within a turn a folder is detected once, except
-that a sub-agent's start and a session's start, clear or compaction detect afresh and keep that answer for the
-rebuilt `prompt.context`. When detection fails, the folder counts as both, so an
-error loads more, never less. For the main session the folder is always the session's project root
+line `code`. A TypeScript project has, in the folder or at the repository root, `tsconfig.json` or a `package.json`
+that declares `typescript` or `tsrs` in `dependencies` or `devDependencies`, or the line `typescript` in the folder's
+own `.claude-mixins`; the typescript plugin's compiler guard uses the same conditions. A Hugo project has `hugo.toml`,
+`hugo/hugo.toml`, `config/_default/hugo.toml` or `config/_default/config.toml` in the folder or at the repository
+root, or the line `hugo` in the folder's own `.claude-mixins`; the hugo plugin's deploy guard uses the same list. The
+types are independent: a Hugo site, or a folder with only the line `typescript`, is a code project only if it also has
+a code marker, and only a code project hides MCP tools. The fixed names are checked all at once and the first hit
+answers; a folder is listed only to look for `*.xcodeproj`. Within a turn a folder is detected once, except that a
+sub-agent's start and a session's start, clear or compaction detect afresh and keep that answer for the rebuilt
+`prompt.context`. When detection fails (a `package.json` that cannot be read or is over 1 MiB included, unless
+`tsconfig.json` or `.claude-mixins` answers), the folder counts as every type, so an error loads more, never less. For the main session the folder is always the session's project root
 (`$.session.root()`), never the shell's current directory.
 
 `.claude-mixins` holds one entry per line; `#` starts a comment and blanks around an entry are dropped. craig-core reads
-two kinds: `code` (`generic-dev` is accepted as an older spelling), which counts only in the folder's own file, and
-`mcp:<server>` (see MCP servers and route agents below). It ignores every other line; the `typescript` and `hugo`
-plugins read the same file for their own names. A folder's own file that cannot be read, or is over 1 MiB, makes
+four kinds: `code` (`generic-dev` is accepted as an older spelling), `typescript` and `hugo`, which count only in the
+folder's own file, and `mcp:<server>` (see MCP servers and route agents below). It ignores every other line; the
+`typescript` and `hugo` plugins read the same file for their own names. A folder's own file that cannot be read, or is over 1 MiB, makes
 detection fail.
 
 The hooks module (`hooks/register.ts`) does the loading. It reads every file from this plugin's `instructions/` at
-use time, so an edited file reaches the next conversation without a reload.
+use time, so an edited file reaches the next conversation without a reload. In a file's text it replaces
+`` `reference/` `` with the absolute path of that folder, so the model can open the files there wherever the plugin is
+installed.
 
 - `COMMON-CLAUDE.md` loads natively on Craig's Mac: `~/.claude/CLAUDE.md` is a tracked symlink to it. Elsewhere (the
   Claude app, Cowork, cloud sessions) the module adds it to the conversation's instruction files at `prompt.context`,
   unless `~/.claude/CLAUDE.md` already is a craig-core common file (a link to any `*/craig-core/instructions/COMMON-CLAUDE.md`,
   or the same text).
-- `prompt.context` adds `GIT.md` and `CODE.md` as instruction files when the session's folder qualifies. They are
-  shown with CLAUDE.md's weight, shared with every sub-agent, restored after compaction and `/clear`, and not repeated
+- `prompt.context` adds the shared files (`GIT.md`, `CODE.md`, `TYPESCRIPT.md`, `HUGO.md`) as instruction files when the
+  session's folder qualifies. They are shown with CLAUDE.md's weight, shared with every sub-agent, restored after compaction and `/clear`, and not repeated
   on resume.
 - `classic.SessionStart` (startup, clear, compact; not resume or fork) adds `MAIN-CLAUDE.md`, `ROUTING.md`,
   `GIT-MAIN.md` and `CODE-MAIN.md` as detected, one line saying whether the cross-family routes are usable
@@ -62,16 +72,15 @@ use time, so an edited file reaches the next conversation without a reload.
   effort fallback line on entrypoints other than `cli` and `sdk-cli`, then the project's own `.claude/MAIN-CLAUDE.md`
   as a separate text.
 - `classic.SubagentStart` detects the sub-agent's own folder and adds `SUBAGENT-CLAUDE.md`, `CODE-SUBAGENT.md` as
-  detected, the shared files (`GIT.md`, `CODE.md`) that the sub-agent's folder needs and that the last completed
-  `prompt.context` answer did not hold, the same session lines, the absolute path of `ROUTING.md`, and the project's
+  detected, the shared files that the sub-agent's folder needs and that the last completed `prompt.context` answer did not hold, the same session lines, the absolute path of `ROUTING.md`, and the project's
   own `.claude/SUBAGENT-CLAUDE.md` (from the sub-agent's folder, else the session root) as a separate text. While no
   `prompt.context` answer has completed (after a reload, or when it failed) nothing is assumed delivered: the
   sub-agent gets every shared file its folder needs, and `COMMON-CLAUDE.md` unless `~/.claude/CLAUDE.md` is native.
   No process starts.
 - `turn.start` (main loop) asks for `prompt.context` again once when no answer has completed since the module loaded
   or the last answer failed, and whenever the session root's project type no longer matches the last answer (a
-  `git init`, a new `package.json`), so `GIT.md` or `CODE.md` arrive from the next request. A request counts as
-  pending until an answer completes or fails, so it is not repeated while it waits; a sub-agent start in the session
+  `git init`, a new `package.json`, `tsconfig.json` or `hugo.toml`), so the shared files arrive from the next request.
+  A request counts as pending until an answer completes or fails, so it is not repeated while it waits; a sub-agent start in the session
   root and a session start, clear or compaction ask the same way when their fresh detection finds a change.
 - `prompt.attachment` (`skill_listing`) shortens the skill list of the Claude route agents; see Skill list of the Claude
   route agents below.
@@ -96,12 +105,15 @@ use time, so an edited file reaches the next conversation without a reload.
 Hooks modules load only while mods are on in the process (see `../MODS-ACTIVATION.md`). Where the plugin's command
 hooks run without its module, `hooks/inject-instructions.sh` runs at SessionStart: one command that injects a notice
 that mods are off (naming the folder of the files not loaded, and telling the orchestrator which files each sub-agent's
-brief must name: `SUBAGENT-CLAUDE.md`, `COMMON-CLAUDE.md` where it is not native, and the git and code files by the
+brief must name: `SUBAGENT-CLAUDE.md`, `COMMON-CLAUDE.md` where it is not native, and the project types' files by the
 sub-agent's own folder), the two session lines, `MAIN-CLAUDE.md`, `COMMON-CLAUDE.md` where it is not native, and the
 project's `.claude/MAIN-CLAUDE.md` under the same read policy and marker as the module's. Claude Code caps a hook's
 `additionalContext` at 10,000 characters, so a part that would pass the cap is replaced by one line naming its path,
-and when even those lines do not fit a short last-resort text names the folder. The real files fit with about ten
-characters to spare in the tightest case (no proxy, no agents, no native CLAUDE.md). Sub-agents get nothing from
+and when even those lines do not fit a short last-resort text names the folder. Where CLAUDE.md is
+not native, `MAIN-CLAUDE.md` and `COMMON-CLAUDE.md` never fit together. In the tightest case (no proxy, no agents, an
+entrypoint with the effort line) a plugin folder with a path of up to about 150 characters gets `MAIN-CLAUDE.md` in
+full and `COMMON-CLAUDE.md` by path; a longer path (the desktop app's synced copy can have one) gets `COMMON-CLAUDE.md`
+in full and `MAIN-CLAUDE.md` by path. A project's own file often fits only by path. Sub-agents get nothing from
 craig-core in such a session, and no Agent call's route or effort is checked: that check is in the module, and no
 command hook stands in for it. Where the plugin is off (`--bare`, safe mode, an untrusted workspace) neither runs. When
 the module is loaded it drops this command's output (the text that starts with `FALLBACK_MARKER`) and keeps every
@@ -204,10 +216,15 @@ behind the routes and the rows that `ROUTING.md` leaves out. `/routing-refresh` 
 
 ## Tests
 
+Use `command claude` for `plugin test` and `plugin validate`: Craig's `claude` shell alias breaks the plain form.
+
 ```bash
-claude plugin test my-plugins/craig-core                       # the hooks module, route check included (tests/*.test.ts)
+command claude plugin test my-plugins/craig-core               # the hooks module, route check included (tests/*.test.ts)
 bun my-plugins/craig-core/tests/budget.ts                      # instruction budgets; prints the table
 bash my-plugins/craig-core/tests/budget.test.sh                # the budget check rejects broken budget files
 bash my-plugins/craig-core/tests/inject-instructions.test.sh   # fallback, under sh, dash, ksh and bash
 bash my-plugins/craig-core/tests/routes.test.sh                # route list against agent files and ROUTING.md
-bash my-plugins/craig-core/tests/clean-session-env.test.sh     # SessionEnd cleanup, same shells, with and without jq```
+bash my-plugins/craig-core/tests/hugo-markers.test.sh          # Hugo detection list equals the hugo plugin's
+bash my-plugins/craig-core/tests/typescript-markers.test.sh    # TypeScript detection equals the typescript plugin's; reference files
+bash my-plugins/craig-core/tests/clean-session-env.test.sh     # SessionEnd cleanup, same shells, with and without jq
+```

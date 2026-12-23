@@ -125,7 +125,7 @@ notice() {
   printf '%s\n' "$MARKER"
   _child_common=
   [ -n "$common" ] && _child_common=" COMMON-CLAUDE.md,"
-  printf '%s\n' "Mods are off, so craig-core loaded only what follows. The rest is in $instructions/: read ROUTING.md before your first Agent call, and before you start, GIT.md and GIT-MAIN.md in a git repository, CODE.md and CODE-MAIN.md in a code project (package.json, go.mod and the like). Sub-agents get none of them: tell each in its brief to read, from that folder, SUBAGENT-CLAUDE.md,$_child_common and by its own directory GIT.md in a git repository and CODE.md and CODE-SUBAGENT.md in a code project, before it starts."
+  printf '%s\n' "Mods are off, so craig-core loaded only what follows. The rest is in $instructions/: read ROUTING.md before your first Agent call, and before you start, GIT.md and GIT-MAIN.md in a git repository, CODE.md and CODE-MAIN.md in a code project (package.json etc.), TYPESCRIPT.md in a TypeScript one, HUGO.md in a Hugo site. Sub-agents get none: tell each in its brief to read, from that folder, SUBAGENT-CLAUDE.md,$_child_common and by its own directory GIT.md, CODE.md with CODE-SUBAGENT.md, TYPESCRIPT.md and HUGO.md, before it starts."
   availability
   case ${CLAUDE_CODE_ENTRYPOINT:-} in
     '' | cli | sdk-cli) ;;

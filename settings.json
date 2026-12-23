@@ -16,8 +16,6 @@
     "allow": [
       "WebSearch",
       "WebFetch",
-      "Skill(hugo:hugo-build)",
-      "Skill(hugo:hugo-preview)",
       "Bash(gh run list:*)",
       "Bash(gh run view:*)",
       "Read(//tmp/claude/**)",
@@ -77,8 +75,6 @@
     "mods-probe@craigs-claude-plugins": true,
     "craig-core@craigs-claude-plugins": false,
     "bluesky@craigs-claude-plugins": false,
-    "git-guard@craigs-claude-plugins": true,
-    "javascript@craigs-claude-plugins": true,
     "typescript@craigs-claude-plugins": true,
     "hugo@craigs-claude-plugins": true,
     "zellij@craigs-claude-plugins": true,
@@ -140,10 +136,22 @@
     },
     "credentials": {
       "files": [
-        { "path": "~/.codex/auth.json", "mode": "deny" },
-        { "path": "~/.config/utraque/deepseek.key", "mode": "deny" },
-        { "path": "~/.netrc", "mode": "deny" },
-        { "path": "~/.docker/config.json", "mode": "deny" }
+        {
+          "path": "~/.codex/auth.json",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/utraque/deepseek.key",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.netrc",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.docker/config.json",
+          "mode": "deny"
+        }
       ]
     },
     "excludedCommands": [

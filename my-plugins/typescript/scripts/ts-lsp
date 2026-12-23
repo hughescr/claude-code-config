@@ -379,13 +379,13 @@ cmd=
 reason=
 hint=
 
-install_hint="install the project's dependencies (npm install, bun install or pnpm install)"
+install_hint="install the project's dependencies (bun install, or the project's own package manager)"
 
 pick_project() {
   if [ -z "$decl_pkg" ]; then
     want=unknown
     reason="no package.json at or above $ws declares typescript, @typescript/native-preview or tsrs"
-    hint="npm install -D typescript@7 (TypeScript 7 has a built-in language server), or tsrs"
+    hint="bun add -dtypescript@7 (TypeScript 7 has a built-in language server), or tsrs"
     return 1
   fi
 
@@ -492,7 +492,7 @@ pick_project() {
   want=classic
   if [ -z "$old_inst" ]; then
     reason="$decl_pkg declares $old_label but it is not installed"
-    hint="$install_hint, plus typescript-language-server (npm install -D typescript-language-server)"
+    hint="$install_hint, plus typescript-language-server (bun add -dtypescript-language-server)"
     return 1
   fi
   if nearest_bin typescript-language-server; then
@@ -511,7 +511,7 @@ pick_project() {
       ;;
   esac
   reason="$decl_pkg declares $old_inst (installed ${old_iv:-version unknown}) but there is no typescript-language-server in the project or on PATH"
-  hint="npm install -D typescript-language-server (or install it globally); to move to the Go-native server instead: npm install -D typescript@7"
+  hint="bun add -dtypescript-language-server (or install it globally); to move to the Go-native server instead: bun add -dtypescript@7"
   return 1
 }
 

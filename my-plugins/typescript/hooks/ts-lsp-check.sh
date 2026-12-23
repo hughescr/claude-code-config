@@ -23,9 +23,9 @@ while IFS= read -r _line || [ -n "$_line" ]; do :; done 2>/dev/null
 
 # The plugin loads in every session; outside a TypeScript project say nothing and
 # start nothing. The workspace ($CLAUDE_PROJECT_DIR, else the cwd) is one when it
-# has tsconfig.json, a package.json holding the string "typescript" anywhere (a
-# key in any section, whatever spacing precedes its colon; a false hit only runs
-# the check), or a .claude-mixins line naming typescript.
+# has tsconfig.json, a package.json holding the string "typescript" or "tsrs"
+# anywhere (a key in any section, whatever spacing precedes its colon; a false
+# hit only runs the check), or a .claude-mixins line naming typescript.
 ws=${CLAUDE_PROJECT_DIR:-$PWD}
 is_ts=
 if [ -f "$ws/tsconfig.json" ]; then
@@ -33,7 +33,7 @@ if [ -f "$ws/tsconfig.json" ]; then
 else
   if [ -f "$ws/package.json" ]; then
     while IFS= read -r _line || [ -n "$_line" ]; do
-      case $_line in *'"typescript"'*) is_ts=1; break ;; esac
+      case $_line in *'"typescript"'* | *'"tsrs"'*) is_ts=1; break ;; esac
     done <"$ws/package.json" 2>/dev/null
   fi
   if [ -z "$is_ts" ] && [ -f "$ws/.claude-mixins" ]; then

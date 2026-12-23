@@ -1,4 +1,4 @@
 {
   "name": "hugo",
-  "description": "Craig's Hugo sites: a skill that sends agents to each site's own conventions, build and preview commands, and a guard against deploying from this machine"
+  "description": "A guard against deploying Craig's Hugo sites from this machine: their deploy scripts are for GitHub Actions only"
 }

@@ -80,9 +80,8 @@ Installed from the `craigs-claude-plugins` marketplace and enabled in `~/.claude
 (`enabledPlugins`), which covers every session on this machine in any directory: the CLI and the desktop app,
 which share user settings.
 
-After editing the module, bump `version` in `.claude-plugin/plugin.json`, then
-`claude plugin marketplace update craigs-claude-plugins && claude plugin update mods-probe@craigs-claude-plugins`
-and restart sessions. See `my-plugins/MODS-ACTIVATION.md`.
+After editing the module, run `/reload-plugins` or restart sessions: they read the plugin from this folder. See
+`my-plugins/MODS-ACTIVATION.md`.
 
 ## Check it
 

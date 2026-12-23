@@ -41,8 +41,9 @@ import { isClaudeRoute, shortenSkillList } from './skills'
  * that apply everywhere; this module adds the rest by role and project type, always detecting the session's project
  * root (`$.session.root()`) for the main session:
  *
- * - `prompt.context`: `GIT.md` / `CODE.md` as instruction files when the session root is in a git repository or a
- *   code project (shared with every sub-agent), and `COMMON-CLAUDE.md` where it is not loaded natively.
+ * - `prompt.context`: `GIT.md` / `CODE.md` / `TYPESCRIPT.md` / `HUGO.md` as instruction files when the session root is
+ *   in a git repository, a code, TypeScript or Hugo project (shared with every sub-agent), and `COMMON-CLAUDE.md`
+ *   where it is not loaded natively.
  * - `classic.SessionStart` (startup, clear, compact): MAIN, ROUTING, GIT-MAIN / CODE-MAIN and the session lines,
  *   then the project's own `.claude/MAIN-CLAUDE.md` as a text of its own. Also drops the shell fallback's text,
  *   which is there for sessions without mods.

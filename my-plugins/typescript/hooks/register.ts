@@ -8,10 +8,11 @@ import {
   namesMixin,
   projectDirs,
   SMALL_FILE_LIMIT,
+  TSCONFIG_FILE,
 } from './project'
 
 // The plugin loads in every session; the guard applies only in a TypeScript project: `tsconfig.json`, or a
-// `typescript` dependency in `package.json`, in the command's directory, the session root or the repository root of
+// `typescript` or `tsrs` dependency in `package.json`, in the command's directory, the session root or the repository root of
 // either, or a `.claude-mixins` naming `typescript` in the command's directory or the session root. A command that may
 // change directory (`changesDirectory`) is always judged. The check runs only for a command the guard would judge,
 // in-process ($.fs, $.vcs; no process), once per directory pair per main-loop turn. Any error in it, an oversized
@@ -33,7 +34,7 @@ async function readSmall($: EngineInterface, path: string, size: number): Promis
 
 async function isTypescriptDir($: EngineInterface, dir: string, mayForce: boolean): Promise<boolean> {
   const [tsconfig, pkg, mixins] = await Promise.all([
-    fileSize($, `${dir}/tsconfig.json`),
+    fileSize($, `${dir}/${TSCONFIG_FILE}`),
     fileSize($, `${dir}/package.json`),
     mayForce ? fileSize($, `${dir}/${MIXINS_FILE}`) : Promise.resolve(undefined),
   ])
