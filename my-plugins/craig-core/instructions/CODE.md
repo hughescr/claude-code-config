@@ -2,7 +2,7 @@
 
 Python is a last resort, and its instincts (scalar loops, unbatched hot paths) must not leak into any language. Design data flow batch-first — a per-item call in a hot path is a defect. Prefer ecosystems whose norms pull toward quality: Rust for performance-critical or parallel work; TypeScript on bun or Go for services and tooling. If Python is unavoidable, write it like a systems language and surface it as debt to retire.
 
-Use current versions of tools and dependencies and do not pin them (TypeScript is the exception). Do not commit design or planning documents; put them in the issue.
+Use current versions of tools and dependencies and do not pin them. Do not commit design or planning documents; put them in the issue.
 
 Unit tests never wait in real time: use a fake clock or signal the event. Do not write or keep a test that is skipped, accepts an unexpected error, or cannot fail. Fix it so that it runs and fails when the behaviour is wrong; delete it if it tests nothing or duplicates other coverage. If that is outside your brief, report it.
 
