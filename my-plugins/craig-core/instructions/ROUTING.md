@@ -10,11 +10,11 @@ Each row names a route's default effort, then its other allowed efforts; the rou
 |---|---|
 | `craig-core:haiku` @ `xhigh` (also `low`) | High-volume extraction and classification whose requests clearly stay under 100k tokens. |
 | `craig-core:sonnet` @ `medium` (also `low`, `high`) | Challenger of Sol @ `medium` work. The default for Sol's small tasks when `gpt-sol` is unavailable or Codex is tight: `low`, or `medium` when they need more judgment. At `high`, substantive execution when Opus quota is tight. |
-| `craig-core:opus` @ `medium` (also `high`, `xhigh`, `max`) | Normal substantive execution: the default leaf route. Routine verification. At `high`, heavy work, consequential verification or challenge, and complex debugging. At `max`, the hardest work and escalation when `high` or `xhigh` stalls. |
+| `craig-core:opus` @ `medium` (also `high`, `xhigh`, `max`) | Normal substantive execution: the default leaf route. Routine verification. At `high`, heavy work, CAD, rigging, animation, exact 3D geometry, consequential verification or challenge, and complex debugging. At `max`, the hardest work and escalation when `high` or `xhigh` stalls. |
 | `craig-core:fable` @ `high` | A second Claude model's view on hard judgment calls, or when Opus @ `max` stalls. Costs as much as Opus @ `max` and scores lower; track quota use. |
-| `gpt-sol` @ `medium` (also `high`, `xhigh`) | The default for small tasks: bounded work with objective checks, small sub-agent leaf work, and code changes of about one commit whose exact behaviour and edge cases the brief states and the project's checks can prove. At `high`, small tasks that need more judgment, and fallback when Astra is unavailable. |
-| `gpt-astra` @ `high` (also `medium`, `xhigh`, `max`) | Design calls, security review, challenge of Fable work, escalation from Sol, complex debugging. At `medium`, challenger of Opus work below `max`. |
-| `gpt-terra` @ `medium`/`high` (also `low`, `xhigh`, `max`) | Haiku's cross-family peer for small bounded work; at `high`, the cheap challenger for Haiku work. Not for many edge cases. At `xhigh`, visual, 3D, and geometry work. |
+| `gpt-sol` @ `medium` (also `high`, `xhigh`) | The default for small tasks: bounded work with objective checks, small sub-agent leaf work, and code changes of about one commit whose exact behaviour and edge cases the brief states and the project's checks can prove. At `high`, small tasks that need more judgment, and Astra's fallback. At `xhigh`, cheaper 3D work. |
+| `gpt-astra` @ `high` (also `medium`, `xhigh`, `max`) | Design calls, 3D scenes judged by eye, security review, challenge of Fable work, escalation from Sol, complex debugging. At `medium`, challenger of Opus work below `max`. |
+| `gpt-terra` @ `medium`/`high` (also `low`) | Haiku's cross-family peer for small bounded work; at `high`, Haiku's cheap challenger. Not for many edge cases. |
 | `gpt-luna` @ `low`/`medium` | Cheap cross-family peer of the Haiku routes, below `craig-core:haiku` @ `xhigh`. |
 | `deepseek-flash` @ `max` (also `low`) | The DeepSeek (third-family) route; takes images. |
 

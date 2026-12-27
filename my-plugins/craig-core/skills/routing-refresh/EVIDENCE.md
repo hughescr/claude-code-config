@@ -11,15 +11,15 @@ ROUTING.md is loaded into every main session and read by every sub-agent that de
 | Route @ effort | Use |
 |---|---|
 | `craig-core:haiku` @ `low` | Latency-sensitive mechanical work and summaries on small prompts. Verify consequential output with a stronger route. |
+| `craig-core:opus` @ `high` | CAD, exact 3D geometry, rigging, character motion, and edits to existing meshes. Raise to `max` when the result matters more than the cost (see 3D work). |
 | `craig-core:opus` @ `xhigh` | A small gain over `high` when `max` is not justified. |
 | `craig-core:sonnet` @ `high` | Substantive execution when Opus quota is tight; also an acceptable challenger for `gpt-sol` @ `medium`. |
 | `gpt-luna` @ `low`/`medium` | Cross-family peers of the Haiku routes, cheaper in the snapshot; capability is below `craig-core:haiku` @ `xhigh`. Exact lookup holds on long inputs; reasoning across them is unmeasured. Never above `medium`. |
 | `gpt-terra` @ `low` | Cross-family peer of `craig-core:haiku` @ `low`; stronger, at under half the snapshot cost (Haiku costs less than the snapshot shows on prompts under 100k). Verify consequential output with a stronger route. |
 | `gpt-terra` @ `medium`/`high` | Cross-family peers of `craig-core:haiku` @ `xhigh` for small bounded work. At `high`, also the cheap challenger for Haiku work. |
-| `gpt-terra` @ `xhigh`/`max` | Visual, 3D, and geometry work; prefer `xhigh`. For other work use the Sol, Astra, or Claude rows. |
 | `gpt-sol` @ `medium` | The default for small tasks and for exactly specified changes of about one commit. Also routine verification of Claude work. |
-| `gpt-sol` @ `high`/`xhigh` | Small tasks that need more judgment. Prefer `high` over `xhigh`. |
-| `gpt-astra` @ `medium`/`high`/`xhigh`/`max` | Prefer `high`; `xhigh` for the hardest; `max` only if `xhigh` fell short. |
+| `gpt-sol` @ `high`/`xhigh` | Small tasks that need more judgment. Prefer `high` over `xhigh`, except for 3D work, where `xhigh` is a lower-cost alternative to Opus or Astra @ `high` (see 3D work). |
+| `gpt-astra` @ `medium`/`high`/`xhigh`/`max` | Prefer `high`; `xhigh` for the hardest; `max` only if `xhigh` fell short. At `high`, also 3D scenes judged by eye: sets, lighting, camera, and sound (see 3D work). |
 | `deepseek-flash` @ `low` | Mechanical work and summaries; capability at `low` is unmeasured. |
 | `deepseek-flash` @ `max` | All other DeepSeek work. Scores 38, below every Sonnet effort. |
 
@@ -37,7 +37,6 @@ Cross-family proposers other than `gpt-astra` and `gpt-sol` (those are in ROUTIN
 
 | Proposer | Challenger | Escalate to |
 |---|---|---|
-| `gpt-terra` @ `xhigh`/`max` | `craig-core:opus` @ `medium` | `craig-core:opus` @ `high` |
 | `gpt-terra` @ `medium`/`high` | `craig-core:sonnet` @ `low` | `craig-core:opus` @ `medium` |
 | `gpt-luna`, `gpt-terra` @ `low`, `deepseek-flash` @ `low` | `craig-core:sonnet` @ `low` | `craig-core:opus` @ `medium` |
 | `deepseek-flash` @ `max` | `craig-core:opus` @ `high` | `gpt-astra` @ `high` |
@@ -51,7 +50,7 @@ The `gpt-*` routes reach OpenAI models over the `utraque` proxy on `127.0.0.1:83
 | `gpt-astra` | `astra` (GPT-6.3 Astra) | `craig-core:sonnet` @ `high` (at `medium`), `craig-core:fable` @ `high` (at `high`), `craig-core:opus` @ `medium` (at `xhigh`), `craig-core:opus` @ `high` (at `max`) | `medium`, `high`, `xhigh`, `max` |
 | `gpt-sol` | `sol` (GPT-6.2 Sol) | `craig-core:sonnet` @ `medium` (at `medium`), between `craig-core:sonnet` @ `medium` and @ `high` (at `high`/`xhigh`) | `medium`, `high`, `xhigh` |
 | `gpt-luna` | `luna` (GPT-6 Luna) | `craig-core:haiku` @ `low` | `low`, `medium` |
-| `gpt-terra` | `terra` (GPT-6.1 Terra) | `craig-core:haiku` @ `high` (at `low`), `craig-core:haiku` @ `max` (at `medium`), `craig-core:sonnet` @ `low` (at `max`) | `low`, `medium`, `high`, `xhigh`, `max` |
+| `gpt-terra` | `terra` (GPT-6.1 Terra) | `craig-core:haiku` @ `high` (at `low`), `craig-core:haiku` @ `max` (at `medium`), `craig-core:sonnet` @ `low` (at `max`) | `low`, `medium`, `high` |
 | `deepseek-flash` | `deepseek-flash` (V4.1 Flash 1214) | between `craig-core:haiku` @ `max` and `craig-core:sonnet` @ `low` (at `max`) | `low`, `max` |
 
 ### Effort mechanics
@@ -63,7 +62,7 @@ Measured on Claude Code 2.1.306, 2026-10-21, except where dated otherwise.
 - **The Agent `model` aliases** `fable`, `opus`, and `sonnet` resolve to `claude-fable-5-2` (probe 2026-11-09), `claude-opus-5-6`, and `claude-sonnet-5-6` (probes 2026-12-21: Opus at `medium` and `max`, Sonnet at `low` and `medium`). `utraque`'s `/v1/models` still listed Opus 5.5 and Sonnet 5.5 on that date; 5.6 requests pass through.
 - **`utraque` resolves effort as model-name suffix > body `output_config.effort` > default**, and logs `effort_source` (`suffix|body|default`) beside `effort_requested` and `effort_applied`. Use bare aliases (`sol`, `astra`, `luna`, `terra`) so the Agent parameter decides; a suffixed alias (`sol-high`) would override it.
 - **The Codex leg clamps effort to the model's live catalog levels**, and sends it unclamped when the catalog is unavailable. `utraque` has no per-model effort override. Check `effort_applied` in the log line, not the request.
-- **Terra's catalog lists `low` through `ultra`** (checked 2026-10-27), so `xhigh` and `max` pass the clamp. The proxy log of 2026-10-27 showed Terra running only at `medium` and `high`; `xhigh` and `max` are catalog-supported but not yet observed.
+- **Terra's catalog lists `low` through `ultra`** (checked 2026-10-27), so every allowed effort passes the clamp. The proxy log of 2026-10-27 showed Terra running at `medium` and `high`.
 - **GPT-6.2 Sol passes the `xhigh` clamp:** probes of 2026-11-17 show `effort_requested` xhigh and `effort_applied` xhigh, and the Codex catalog lists `low` through `ultra`.
 - **GPT-6.3 Astra passes the clamp at `medium`, `high`, and `xhigh`:** probes of 2026-12-11 through `utraque` 1.3.1 (catalog fetched with Codex client 0.177.1, 13 models) show `effort_requested` equal to `effort_applied` at all three; `low` and `max` were not probed. The catalog lists `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, and `persistent` for `gpt-6.3-astra`, default `medium`.
 - **The DeepSeek leg maps** `low`→`low`, `medium`→`high`, `high`→`high`, `xhigh`→`high`, `max`→`max`, because DeepSeek accepts only `low`, `high`, and `max` ([thinking mode](https://api-docs.deepseek.com/guides/thinking_mode)). So `medium` and `high` run identically there, and `xhigh` buys nothing. DeepSeek model names take no suffix.
@@ -175,7 +174,7 @@ Sources, checked 2026-12-11 (index figures re-read 2026-12-21): [AA model page](
 - **Availability:** rolling out 2026-12-11 in ChatGPT and Codex for Plus, Pro, Business, Edu, and Enterprise; default model in Codex CLI 0.177.3's bundled catalog.
 - **Persistence and permission** (matters for briefing): the announcement says Astra "is better at seeing them through" and "We trained GPT-6.3 Astra to be more helpful and better at working through obstacles." The safety card says it "was more persistent when it encountered obstacles", that "when permission was required, GPT-6.3 Astra was also more likely to proceed without asking", and that "it was also more likely to continue past warnings". No official source says whether the earlier stop-early tendency is gone. Only the first half of the safety card was read.
 - **Audio and video are new in 6.3 Astra.** API: `input_audio` content blocks (up to 20 minutes per recording, about 600 context tokens per minute, billed as 1,200) and the `video_read` tool with `input_video_reference` (Responses API). The announcement says they roll out "in ChatGPT and Codex", with no Codex detail. Neither is reachable through the `gpt-astra` route today (see Facts that constrain these routes).
-- **Visual work:** OpenAI states no visual, 3D, or computer-use score for 6.3 Astra and no comparison with Terra; its Codex models page (https://learn.chatgpt.com/docs/models) still names Terra for visual understanding and computer use, so the Terra visual, 3D, and geometry row is unchanged. Qualitative claim: "more capable at laborious mechanical engineering workflows like converting 3D models to 2D technical drawings". Image input worked through `utraque` on 2026-12-11 (the model named a red test image).
+- **Visual work:** OpenAI's announcement states no visual, 3D, or computer-use score for 6.3 Astra; independent scores are under 3D work. Qualitative claim: "more capable at laborious mechanical engineering workflows like converting 3D models to 2D technical drawings". Image input worked through `utraque` on 2026-12-11 (the model named a red test image).
 - **Blocker reporting:** unverified for 6.3 Astra. The omitted-obstacle behaviour OpenAI reported for GPT-6.2 Sol (below) has not been checked for it, so still check its reports for unstated blockers.
 
 ### GPT-6.2 Sol
@@ -188,7 +187,7 @@ Sources: [AA Sol](https://artificialanalysis.ai/models/gpt-6-2-sol), index figur
 - **Time per index task:** 2.1 / 4.1 / 5.9 / 6.8 / 11.4 minutes at low / medium / high / xhigh / max.
 - **Placement:** Sol @ `medium` (48 @ $0.47) is within a point of Sonnet @ `medium` (49 @ $0.74) at 64% of the API cost and beats Sonnet @ `low`; Sol @ `max` ties Sonnet @ `high` (54).
 - **Placement in the routes:** the small-task default (see Claude Opus 5.6 and Sonnet 5.6).
-- **OpenAI's claims:** the model delivers "better results on demanding tasks with fewer output tokens"; FrontierCode 2.0: Sol "comes within 0.5 points of GPT‑6.2 Astra at about one-fifth the cost (both at max)"; GDPval v2: Sol up 5.3 points on GPT-6.1 Sol; AA-3D Elo: Sol 1,259 against Claude Fable 5.2's 1,271.
+- **OpenAI's claims:** the model delivers "better results on demanding tasks with fewer output tokens"; FrontierCode 2.0: Sol "comes within 0.5 points of GPT‑6.2 Astra at about one-fifth the cost (both at max)"; GDPval v2: Sol up 5.3 points on GPT-6.1 Sol.
 - **Availability:** Plus, Pro, Enterprise, and Edu plans in ChatGPT Work and Codex from 2026-11-17.
 - **Blocker reporting:** OpenAI reports that in two tests GPT-6.2 Sol and GPT-6.2 Astra "were more likely to omit mentioning obstacles that blocked their work, such as a missing file or unavailable search tool", and that it added Codex instructions that reduce this. Those instructions are not in our harness, so `SUBAGENT-CLAUDE.md` tells every sub-agent to state each blocker and what it left undone; its effect on GPT routes is unmeasured, so still check their reports for unstated blockers.
 
@@ -201,7 +200,8 @@ Sources: [AA Terra](https://artificialanalysis.ai/models/releases/gpt-6-1-terra)
 - **Token use:** Terra max uses 66.4k output tokens per index task against Sol max's 45.4k; Terra xhigh uses 30.2k against Sol medium's 16.8k. Terra uses more tokens per task despite its faster token speed (about 91 output tokens per second against GPT-6.2 Sol's 71 to 85 from low to max, Artificial Analysis 2026-11-17).
 - **Long context:** no published MRCR score for GPT-6.1 Terra; OpenRouter lists AA-LCR 82.3% at high (third-party, 2026-11-17), and GPT-5.6 Terra scored 72.5% on MRCR v2 at 512K–1M against GPT-5.6 Sol's 73.8%. No length restriction on the route.
 - **OpenAI's claims at Terra's launch, against GPT-6.1 Sol and GPT-6 Astra, the models then current:** "a fast, efficient model" at an API price 50% below Sol that completes tasks more than 3x faster than Sol and Astra. Strongest at visual reasoning, computer use, and technical drawings to 3D; close to Sol and Astra on MMMU-Pro and Agents' Last Exam (on par with Astra there at medium); Terminal-Bench 4.0 50.3% at max. "For the most complex coding tasks, GPT-6.1 Sol and GPT-6 Astra remain the better choice."
-- **Craig's experience:** Sol and Terra are notably good at 3D conceptual and geometry work; Terra is very smart for its cost.
+- **Visual understanding and computer use:** OpenAI's Codex models page (https://learn.chatgpt.com/docs/models, checked 2026-12-27) recommends Terra for both. Only OpenAI reports this strength; Terra @ `high` covers reading charts and screenshots.
+- **Craig's experience:** Sol and Terra are notably good at 3D conceptual and geometry work; Terra is very smart for its cost. The scores under 3D work support this for Sol but put Terra well behind it.
 
 ### DeepSeek V4.1 Flash 1214
 
@@ -216,12 +216,32 @@ Sources, checked 2026-12-21: [AA Flash 1214](https://artificialanalysis.ai/model
 
 ### Terra, Sol, or Astra
 
-- **Sol @ `medium` (48 @ $0.47) outscores Terra @ `xhigh` (41 @ $0.46) at about the same cost and Terra @ `max` (47 @ $1.08) at under half the cost,** so Terra's `xhigh`/`max` are kept only for visual, 3D, and geometry work.
+- **Sol @ `medium` (48 @ $0.47) outscores Terra @ `xhigh` (41 @ $0.46) at about the same cost and Terra @ `max` (47 @ $1.08) at under half the cost,** and Sol also leads Terra on the CAD tests under 3D work, so Terra's `xhigh` and `max` have no use and are not allowed.
 - **Astra @ `max` (61 @ $8.06, 16.3 minutes per task) is kept only for where `xhigh` (59 @ $3.37, 7.5 minutes) fell short.** Astra @ `low` (39 @ $0.41) is dropped because Sol @ `medium` (48 @ $0.47) outscores it at about the same cost. `persistent` has no route.
 - **Sol @ `medium`/`high`** is the small-task route; at `high` it also challenges `craig-core:sonnet` @ `high` (the pairing tables are authoritative).
 - **Astra** challenges `craig-core:opus` work at `medium`, with `high` as escalation (see Subscription quota), and takes Fable work, design calls, security design and review, escalation, and the hardest work.
 - **Observation, no rule change:** Sol @ `max` (54 @ $1.14) and Astra @ `medium` (54 @ $1.20) nearly tie on score and API cost, but Astra takes 2.9 minutes per task against Sol's 11.4.
 - **Observation, no rule change:** Sol @ `low` (36 @ $0.22) outscores Haiku @ `xhigh` (31) and trails Terra @ `high` (38 @ $0.31); a candidate `gpt-sol` @ `low` row for bulk work at the next refresh.
+
+### 3D work
+
+Checked 2026-12-27. Prefer `craig-core:opus` @ `high` for CAD, exact geometry, rigging, and character motion; `gpt-astra` @ `high` for scenes judged by eye; `gpt-sol` @ `xhigh` as the cheaper option. The normal pairing rows supply the challengers.
+
+- **BenchCAD 2.1 Core, run by Kaggle at `max`** ([BenchLM's copy of the Kaggle board](https://benchlm.ai/benchmarks/benchcad)): GPT-6.3 Astra 86.7%, GPT-6.2 Astra 86.2%, Fable 5.2 74.1%, GPT-6.2 Sol 73.3%, GPT-6.1 Terra 61.5%, Opus 5.5 59.4%. Opus 5.6 has no row. The 100 cases include circuit schematics as well as CAD.
+- **BenchCAD 2.1 Core, run by the vendors in their own harnesses** ([leaderboard](https://benchcad.com/leaderboard)), score @ cost per case; "~" marks chart readings, and all Claude costs are estimates:
+
+  | Model | medium | high | xhigh | max |
+  |---|---|---|---|---|
+  | Opus 5.6 | ~75.5% @ ~$2 | ~79.0% @ ~$2 | ~83.8% @ ~$4 | 91.4% @ ~$15 |
+  | Sonnet 5.6 | ~57.9% @ ~$1 | ~70.8% @ ~$2 | ~77.8% @ ~$6 | 82.0% @ ~$15 |
+  | GPT-6.2 Astra | 68.5% @ $1.9 | 74.6% @ $2.9 | 77.6% @ $3.4 | 82.5% @ $5.4 |
+  | GPT-6.2 Sol | 41.2% @ $0.29 | 64.0% @ $0.75 | 70.4% @ $1.0 | 73.1% @ $1.6 |
+
+  Neither board lists both Opus 5.6 and GPT-6.3 Astra, and scores from different harnesses are not comparable, so which is better at CAD is unresolved.
+- **AA-3D v2, interactive three.js scenes, blind votes at `max`** ([board](https://artificialanalysis.ai/evaluations/aa-3d)): GPT-6.3 Astra 1360, GPT-6.2 Sol 1281, Sonnet 5.6 1259, Opus 5.6 1246, Fable 5.2 1208. The 95% intervals of Sol, Sonnet, and Opus overlap, and Astra's (1317-1403) just touches Sol's (1242-1321). Terra is not listed, nor is any lower effort for these models, so Astra @ `high` is an inference. Elo values from AA-3D v1 are not comparable.
+- **CADAgentBench, all at `medium`** ([arXiv 2612.06015](https://arxiv.org/pdf/2612.06015)): GPT-6.1 Sol 73%, Opus 5.5 63%, GPT-6.1 Terra 62%.
+- **Blender, Opus 5.6 against GPT-6.3 Astra:** a one-person [blind test at `high`](https://www.mateusz-dev.pl/blog/posts/claude-opus-5-6-vs-gpt-6-3-astra-blender) split four scenes 2-2, with Opus at $11.96 and Astra at about $22 for all five briefs; a [voting arena at `xhigh`](https://blenderai.org/blog/claude-opus-5-6-vs-gpt-6-3-astra-blender) has them sharing first place.
+- **Craig's test (2026-12-27), rigging and animating the D&D mini Glorp from existing STLs in each vendor's desktop app:** Opus 5.6 @ `max` made the more flexible rig (36 deforming bones against 19) and the character motion Craig preferred; GPT-6.3 Astra (effort not recorded) made the richer scene, colouring, and sound, with a stiffer Glorp. In the same five test bends, Astra's mesh had more edges stretched past 3x every time. One character, one attempt each.
 
 ### Subscription quota
 
