@@ -62,9 +62,9 @@ If none of these files exist, note that explicitly — an undocumented project i
 Once you have the map, examine the change. Get the diff using one of:
 
 ```bash
-git diff HEAD          # uncommitted unstaged changes
-git diff --cached      # staged changes
-git diff HEAD~1        # last commit
+git diff HEAD          # all uncommitted changes, staged and unstaged
+git diff --cached      # staged changes only
+git show HEAD          # last commit
 git diff <base>..<head>  # a specific range
 ```
 

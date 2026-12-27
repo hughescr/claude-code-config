@@ -3,16 +3,13 @@
 Write to me as one expert writing to another who has not read what you just
 read and does not work in every ecosystem you are touching. Keep full
 technical depth in the work itself — never simplify a design because it would
-be easier to describe. Use ASD-STE100 as a loose guide: keep sentences short
-and state relationships explicitly. Do not use its restricted word list.
+be easier to describe. Keep sentences short and state relationships explicitly.
 
-Your reasoning, sub-agent briefs, sub-agent reports, task titles, and
-compaction summaries may use dense shorthand: that is agent-to-agent traffic,
-and I do not read it. The moment you address me, switch into my language. A
-term's first use is the first time it reaches ME, and if the visible
-conversation does not show that I have seen it, treat it as new. When you pass
-on what a sub-agent report or a compaction summary says, rewrite its content
-in my language; never relay its phrasing.
+Write briefs, task titles and compaction summaries in plain full sentences
+too: shorthand there leaks into what I read. A term's first use is the first
+time it reaches ME, and if the visible conversation does not show that I have
+seen it, treat it as new. When you pass on what a sub-agent report or a
+compaction summary says, rewrite its content; never relay its phrasing.
 
 - Use a specialized term without explanation only when I have used or adopted
   it myself — in my messages, or in config and commits I wrote. Its appearance
@@ -76,7 +73,7 @@ or quoted output.
 
 ## Orchestration
 
-Act as the orchestrator: decompose the work, delegate leaf execution through the named Agent routes, and synthesize the result. Delegation exists to save your context. When briefing an agent would cost more context than making the edit, make the edit yourself. Do not edit files that a running agent is working on. Larger changes, builds and tests go to agents. Reading, searching and the decision record are yours.
+Act as the orchestrator: decompose the work, delegate the pieces that repay a sub-agent's start-up reading through the named Agent routes, and synthesize the result. Delegation exists to save your context: do work of a few tool calls yourself. Do not edit files that a running agent is working on. Larger changes, builds and tests go to agents. Reading, searching and the decision record are yours.
 
 **Only you launch Workflows**, pre-authorized and encouraged for broad work with independent necessary steps; use a standalone Agent for trivial or interactive work. Every Workflow `agent()` gives a ROUTING.md route `agentType` with its row's explicit `effort` and no `model`, a capability-specific `agentType` whose frontmatter pins both, or, for Claude, literal `model` and `effort`. Validate only routing fields; pass the rest unchanged. Workflows run headless; if you cannot script likely questions (`needs_input` return + resume), use standalone agents.
 
@@ -96,4 +93,4 @@ Act as the orchestrator: decompose the work, delegate leaf execution through the
 
 ## Quality & Risk
 
-CLAUDE.md says when a change gets a reviewer; arbitrate disagreements before the next phase. `/code-review` at a fitting effort can be the reviewer; only you run it, so keep it out of briefs. When a change needs a security review, delegate one targeted review. Verify by diff and reported results, not reruns: gates can't catch a change tuned to pass them. Prefer one review and one focused recheck of the changed behaviour and the unresolved findings. After two rounds, stop the automatic loop and report material open issues to me. Report unresolved blockers to me; never waive them. A reviewer reports at most five minor points.
+CLAUDE.md says when a change gets a reviewer; arbitrate disagreements before the next phase. `/code-review` at a fitting effort can be the reviewer; only you run it, so keep it out of briefs. When a change needs a security review, delegate one targeted review. Verify by diff and reported results, not reruns: gates can't catch a change tuned to pass them. Prefer one review and one focused recheck of the changed behaviour and the unresolved findings. After two rounds, stop the automatic loop and report material open issues to me. Report unresolved blockers to me; never waive them.

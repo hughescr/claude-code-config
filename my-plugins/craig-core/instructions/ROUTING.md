@@ -18,15 +18,15 @@ Each row names a route's default effort, then its other allowed efforts; the rou
 | `gpt-luna` @ `low`/`medium` | Cheap cross-family peer of the Haiku routes, below `craig-core:haiku` @ `xhigh`. |
 | `deepseek-flash` @ `max` (also `low`) | The DeepSeek (third-family) route; takes images. |
 
-Haiku takes prompts expected to stay under 100k tokens per request; the same work with larger prompts goes to `gpt-sol` @ `medium`, or to `craig-core:sonnet` @ `low` when Sol is unavailable. Count the starting context (about 40,000 tokens) and the expected tool output, not only the brief and the files.
+Haiku takes prompts expected to stay under 100k tokens per request; the same work with larger prompts goes to `gpt-sol` @ `medium`, or to `craig-core:sonnet` @ `low` when Sol is unavailable. Count the starting context (about 40,000 tokens) and the expected tool output.
 
-Keep `gpt-astra` prompts under 272k tokens unless the task needs more: above that the API prices the whole request at 2x, so assume the Codex allowance drains faster. Verification follows the pairing table.
+Keep `gpt-astra` prompts under 272k tokens unless the task needs more: above that the API prices the whole request at 2x, so assume the Codex allowance drains faster.
 
 ### Briefs
 
 In each brief, say what the work must achieve for Craig's goal. Include requirements that Craig never stated but that follow from the goal, and say which ones those are. List the questions that are still open. Ask reviewers first whether the change does what the brief says it must.
 
-**Brief for an unsupervised reader.** Give each agent a small, self-contained slice (named files, one pipeline item, one review dimension); split a step that would need most of the repo. State the outcome and the narrowest check that proves it (the project's own command), the scope limit, the decisions reserved for you, and the repo conventions that matter (reuse, tests, style). Leave the hand-back to SUBAGENT-CLAUDE.md; ask for a file only when it is a product of the task. Ask which existing tests were edited and why; check those edits. Give a fixing agent the reviewer's exact findings, not your paraphrase. Before briefing `gpt-sol` or `gpt-astra` by any path, load the `craig-core:gpt-briefing` skill.
+**Brief for an unsupervised reader.** Give each agent a small, self-contained slice (named files, one pipeline item, one review dimension); split a step that would need most of the repo. State the outcome, any score or number to reach, and the narrowest check that proves it (the project's own command); leave the method open unless it is a requirement. For long work, give a time budget. Pass drawings and screenshots themselves, not descriptions; with several sources, ask what in them does not match. State the scope limit, the decisions reserved for you, and the repo conventions that matter (reuse, tests, style). Leave the hand-back to SUBAGENT-CLAUDE.md; ask for a file only when it is a product of the task. Ask which existing tests were edited and why; check those edits. Give a fixing agent the reviewer's exact findings, not your paraphrase. Before briefing `gpt-sol` or `gpt-astra` by any path, load the `craig-core:gpt-briefing` skill.
 
 ### Cross-family pairing
 

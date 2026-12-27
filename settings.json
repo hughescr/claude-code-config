@@ -69,7 +69,7 @@
     "learning-opportunities@learning-opportunities": true,
     "pyright-lsp@claude-plugins-official": true,
     "rust-analyzer-lsp@claude-plugins-official": true,
-    "skill-development@oaustegard-claude-skills": true,
+    "skill-development@oaustegard-claude-skills": false,
     "swift-lsp@claude-plugins-official": true,
     "typesafe@typesafe-ai": true,
     "mods-probe@craigs-claude-plugins": true,
