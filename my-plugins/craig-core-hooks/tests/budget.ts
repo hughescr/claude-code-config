@@ -1,4 +1,4 @@
-// Context budget for craig-core's instructions. Run: bun my-plugins/craig-core/tests/budget.ts [budget.json]
+// Context budget for craig-core's instructions. Run: bun my-plugins/craig-core-hooks/tests/budget.ts [budget.json]
 // (the argument names another budget file; tests/budget.test.sh uses it for broken ones).
 //
 // Budgets are additive, so they grow linearly with project types: one per role for the base every conversation of

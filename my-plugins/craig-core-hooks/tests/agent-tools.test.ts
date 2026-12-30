@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import type { Engine } from 'claude-code/testing'
 import { describe, expect, mock, test } from 'claude-code/testing'
-import { ROUTE_AGENTS, isServerTool, keepsMcpTool, parseAgentServers } from '../hooks/loadout'
+import { ROUTE_AGENT_TYPES, isServerTool, keepsMcpTool, parseAgentServers } from '../hooks/loadout'
 
 // What a route agent is shown of the session's MCP servers (the `tool.offer` hook in hooks/register.ts). The test's
 // own hooks stand for the engine beneath, which offers every tool.
@@ -65,14 +65,14 @@ function world(on: On, w: World = {}): { logs: string[]; world: World } {
 type Asked = { type?: string | null; agentId?: string; for?: 'list' | 'call'; provider?: string }
 
 async function offered($: Engine, tool: string, asked: Asked = {}): Promise<boolean> {
-  const type = asked.type === undefined ? 'craig-core:opus' : asked.type
+  const type = asked.type === undefined ? 'general-purpose' : asked.type
   const loop = type === null ? {} : { agentId: asked.agentId ?? 'a1', subagentType: type }
   const out = await $.tool.offer({ tool, provider: { plugin: asked.provider ?? `mcp:${tool.split('__')[1]}`, tier: 'user' }, for: asked.for ?? 'list', ...loop } as never)
   return (out as { isOffered: boolean }).isOffered
 }
 
 /** Starts an agent in a folder, as the engine does before it offers the agent any tool. */
-async function start($: Engine, agent_id: string, cwd: string, agent_type = 'craig-core:opus'): Promise<void> {
+async function start($: Engine, agent_id: string, cwd: string, agent_type = 'general-purpose'): Promise<void> {
   await $.classic.SubagentStart({ hook_event_name: 'SubagentStart', session_id: 's', transcript_path: '/t', cwd, agent_id, agent_type } as never)
 }
 
@@ -129,7 +129,7 @@ describe('one answer holds for the whole life of an agent', () => {
 })
 
 describe('a route agent in a code project', () => {
-  for (const type of ROUTE_AGENTS) {
+  for (const type of ROUTE_AGENT_TYPES) {
     test(`${type}: every MCP server hidden, built-in tools kept`, async ($, on) => {
       world(on)
       expect(await offered($, CONNECTOR, { type })).toBe(false)
@@ -207,7 +207,7 @@ describe('everyone else keeps everything', () => {
     world(on)
     expect(await offered($, CONNECTOR, { type: null })).toBe(true)
   })
-  for (const type of ['web-fetch', 'general-purpose', 'craig-core:project-steward']) {
+  for (const type of ['web-fetch', 'Explore', 'Plan', 'claude', 'fork', 'craig-core:project-steward', 'craig-core:worker']) {
     test(`${type}, which is no route agent`, async ($, on) => {
       world(on)
       expect(await offered($, CONNECTOR, { type })).toBe(true)

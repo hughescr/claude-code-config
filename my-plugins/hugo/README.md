@@ -2,7 +2,7 @@
 
 A guard against deploying Craig's Hugo sites (`misc.rungie.com`, `erica-s-hughes`, `pj-org`, `evanhughes-fish`) from this machine: a hooks module that denies a Bash command that runs a site's deploy scripts. It adds no skills, commands or instructions.
 
-Craig's rules for all Hugo sites are in `my-plugins/craig-core/instructions/HUGO.md`, which craig-core loads in Hugo projects only. Each site's shortcodes, front matter and other conventions are in its own `.claude/CLAUDE.md`, because they differ between sites.
+Craig's rules for all Hugo sites are in `my-plugins/craig-core-hooks/instructions/HUGO.md`, which craig-core-hooks loads in Hugo projects only. Each site's shortcodes, front matter and other conventions are in its own `.claude/CLAUDE.md`, because they differ between sites.
 
 ## Deploy guard
 
@@ -22,7 +22,7 @@ The guard is not a shell parser. It splits a command into simple commands and wo
 - `config/_default/hugo.toml`
 - `config/_default/config.toml`
 
-craig-core loads `HUGO.md` by the same list, and `my-plugins/craig-core/tests/hugo-markers.test.sh` checks that the two are equal.
+craig-core-hooks loads `HUGO.md` by the same list, and `my-plugins/craig-core-hooks/tests/hugo-markers.test.sh` checks that the two are equal.
 
 A `.claude-mixins` file with the line `hugo` counts too, except at a repository root that is none of the other directories. When the command names a directory in a way that the guard cannot read (a variable, a substitution, a glob), it denies and asks for a literal path. It does not work out which `cd` applies to which part, so a command that names a Hugo site anywhere is judged as running there.
 

@@ -373,7 +373,7 @@ export const availabilityLine = (baseUrl: string | undefined, hasAgents: boolean
   const reasons: string[] = []
   if (!proxy) reasons.push(`ANTHROPIC_BASE_URL is not ${PROXY_URL}`)
   if (!hasAgents) reasons.push('no gpt-*/deepseek-* agents are installed')
-  return `Cross-family routes: unavailable in this session (${reasons.join(' and ')}). Use only craig-core:* routes and the Claude-only columns of the ROUTING.md pairing table, and report every check as same-family.`
+  return `Cross-family routes: unavailable in this session (${reasons.join(' and ')}). Use only Claude routes and the Claude-only columns of the ROUTING.md pairing table, and report every check as same-family.`
 }
 
 /** Entrypoints whose Agent tool is known to take `effort`; unset counts as one of them. */
@@ -385,36 +385,62 @@ export const effortLine = (entrypoint: string | undefined): string | undefined =
     ? undefined
     : 'If the Agent tool here has no effort parameter, omit effort: route agents then run at the session effort; pick the route by the table and ignore its effort.'
 
+/** The built-in agent that every Claude route runs as; the Agent tool's default when a call names no type. */
+export const GENERAL_PURPOSE = 'general-purpose'
+
 /**
- * The route agents: they pin only their model, so a call must pass `effort` and no `model`. Must match the routing
- * table in instructions/ROUTING.md; tests/routes.test.sh checks it against that table and the agent files.
+ * The Claude routes, by the `model` that a general-purpose call passes beside its `effort`. With CROSS_FAMILY_AGENTS
+ * they must match the routing table in instructions/ROUTING.md; tests/routes.test.sh checks both lists.
  */
-export const ROUTE_AGENTS: readonly string[] = [
-  'craig-core:opus',
-  'craig-core:sonnet',
-  'craig-core:haiku',
-  'craig-core:fable',
-  'gpt-sol',
-  'gpt-astra',
-  'gpt-luna',
-  'gpt-terra',
-  'deepseek-flash',
-]
+export const CLAUDE_MODELS: readonly string[] = ['opus', 'sonnet', 'haiku', 'fable']
+
+/** The cross-family route agents: their files pin only the model, so a call must pass `effort` and no `model`. */
+export const CROSS_FAMILY_AGENTS: readonly string[] = ['gpt-sol', 'gpt-astra', 'gpt-luna', 'gpt-terra', 'deepseek-flash']
+
+/** Every agent type that a route runs as. */
+export const ROUTE_AGENT_TYPES: readonly string[] = [GENERAL_PURPOSE, ...CROSS_FAMILY_AGENTS]
 
 /** The Agent tool's arguments the route check reads; any of them may be absent or of another type at run time. */
 export type AgentCallInput = { readonly subagent_type?: unknown; readonly effort?: unknown; readonly model?: unknown }
 
 const isPresent = (value: unknown): boolean => value !== undefined && value !== null && value !== ''
 
+/** craig-core's sub-agent type for Claude chat, and the entrypoint of chat. Elsewhere hooks give agents its rules. */
+const CHAT_WORKER = 'craig-core:worker'
+const CHAT_ENTRYPOINT = 'remote_cowork'
+
+const CLAUDE_CALL_FIX = `for example {"subagent_type": "${GENERAL_PURPOSE}", "model": "opus", "effort": "medium", ...}, taking them from the ROUTING.md routing table row that fits the work (models: ${CLAUDE_MODELS.join(', ')}).`
+
 /**
- * Why an Agent call breaks the route calling convention, or undefined when it does not. For a route agent: no
- * `effort` (absent, null or empty) on the entrypoints whose Agent tool takes it, and a `model` on every surface.
- * Every other call (capability agents such as craig-core:project-steward, built-in agents, fork) is not judged.
+ * What is missing from a general-purpose call, or undefined when nothing is: the agent pins neither `model` nor
+ * `effort`, so what a call leaves out is taken from the session. A missing effort counts only with `enforceEffort`.
+ */
+const claudeCallProblem = (input: AgentCallInput, enforceEffort: boolean): string | undefined => {
+  const missing = [
+    ...(isPresent(input.model) ? [] : ['no model: the agent would run on the session default, usually the parent model']),
+    ...(isPresent(input.effort) || !enforceEffort ? [] : ['no effort: the agent would inherit the parent session effort']),
+  ]
+  if (missing.length === 0) return undefined
+  const named = isPresent(input.subagent_type) ? '' : ' (the default when subagent_type is left out)'
+  const effortNote = enforceEffort ? '' : ' Here, omit effort only if the Agent tool has no effort parameter.'
+  return `Agent call to "${GENERAL_PURPOSE}"${named} denied (${missing.join('; ')}). Fix: call it with both, ${CLAUDE_CALL_FIX}${effortNote}`
+}
+
+/**
+ * Why an Agent call breaks the route calling convention, or undefined when it does not. "Absent" is absent, null or
+ * empty. A general-purpose call, or one that names no type: `model` absent, on every surface; `effort` absent, on the
+ * entrypoints whose Agent tool is known to take it. A cross-family route agent: `effort` absent on those entrypoints,
+ * and a `model` on every surface. craig-core:worker: any call outside chat. Every other call
+ * (craig-core:project-steward, the other built-in agents, fork) is not judged.
  */
 export const routeCallProblem = (input: AgentCallInput, entrypoint: string | undefined): string | undefined => {
   const type = input.subagent_type
-  if (typeof type !== 'string' || !ROUTE_AGENTS.includes(type)) return undefined
   const enforceEffort = EFFORT_ENTRYPOINTS.has(entrypoint ?? '')
+  if (!isPresent(type) || type === GENERAL_PURPOSE) return claudeCallProblem(input, enforceEffort)
+  if (type === CHAT_WORKER && entrypoint !== CHAT_ENTRYPOINT) {
+    return `Agent call to "${CHAT_WORKER}" denied (that type is for Claude chat only; here hooks give every sub-agent its rules). Fix: call ${GENERAL_PURPOSE} with a model and an effort, ${CLAUDE_CALL_FIX}`
+  }
+  if (typeof type !== 'string' || !CROSS_FAMILY_AGENTS.includes(type)) return undefined
   const problems = [
     ...(enforceEffort && !isPresent(input.effort)
       ? ['no effort: route agents pin only the model, so a call without effort inherits the parent session effort']

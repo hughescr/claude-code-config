@@ -1,6 +1,6 @@
 # Routing evidence
 
-The facts behind the routes and pairing tables in `instructions/ROUTING.md`, and the rows that file leaves out. Normal sessions do not load it: read it when routes are being changed, or when a question needs an effort or a proposer that ROUTING.md does not cover. When a route, model, effort, or price changes, update this file together with both ROUTING.md tables, the agent files, and the `ROUTE_AGENTS` list in `hooks/loadout.ts`.
+The facts behind the routes and pairing tables in craig-core-hooks' `instructions/ROUTING.md`, and the rows that file leaves out. Normal sessions do not load it: read it when routes are being changed, or when a question needs an effort or a proposer that ROUTING.md does not cover. When a route, model, effort, or price changes, update this file together with both ROUTING.md tables, the cross-family agent files, the route lists in craig-core-hooks' `hooks/loadout.ts`, and the route table in the `chat-instructions` skill.
 
 ## Rows kept here, not in ROUTING.md
 
@@ -10,13 +10,13 @@ ROUTING.md is loaded into every main session and read by every sub-agent that de
 
 | Route @ effort | Use |
 |---|---|
-| `craig-core:haiku` @ `low` | Latency-sensitive mechanical work and summaries on small prompts. Verify consequential output with a stronger route. |
-| `craig-core:opus` @ `high` | CAD, exact 3D geometry, rigging, character motion, and edits to existing meshes. Raise to `max` when the result matters more than the cost (see 3D work). |
-| `craig-core:opus` @ `xhigh` | A small gain over `high` when `max` is not justified. |
-| `craig-core:sonnet` @ `high` | Substantive execution when Opus quota is tight; also an acceptable challenger for `gpt-sol` @ `medium`. |
-| `gpt-luna` @ `low`/`medium` | Cross-family peers of the Haiku routes, cheaper in the snapshot; capability is below `craig-core:haiku` @ `xhigh`. Exact lookup holds on long inputs; reasoning across them is unmeasured. Never above `medium`. |
-| `gpt-terra` @ `low` | Cross-family peer of `craig-core:haiku` @ `low`; stronger, at under half the snapshot cost (Haiku costs less than the snapshot shows on prompts under 100k). Verify consequential output with a stronger route. |
-| `gpt-terra` @ `medium`/`high` | Cross-family peers of `craig-core:haiku` @ `xhigh` for small bounded work. At `high`, also the cheap challenger for Haiku work. |
+| `haiku` @ `low` | Latency-sensitive mechanical work and summaries on small prompts. Verify consequential output with a stronger route. |
+| `opus` @ `high` | CAD, exact 3D geometry, rigging, character motion, and edits to existing meshes. Raise to `max` when the result matters more than the cost (see 3D work). |
+| `opus` @ `xhigh` | A small gain over `high` when `max` is not justified. |
+| `sonnet` @ `high` | Substantive execution when Opus quota is tight; also an acceptable challenger for `gpt-sol` @ `medium`. |
+| `gpt-luna` @ `low`/`medium` | Cross-family peers of the Haiku routes, cheaper in the snapshot; capability is below `haiku` @ `xhigh`. Exact lookup holds on long inputs; reasoning across them is unmeasured. Never above `medium`. |
+| `gpt-terra` @ `low` | Cross-family peer of `haiku` @ `low`; stronger, at under half the snapshot cost (Haiku costs less than the snapshot shows on prompts under 100k). Verify consequential output with a stronger route. |
+| `gpt-terra` @ `medium`/`high` | Cross-family peers of `haiku` @ `xhigh` for small bounded work. At `high`, also the cheap challenger for Haiku work. |
 | `gpt-sol` @ `medium` | The default for small tasks and for exactly specified changes of about one commit. Also routine verification of Claude work. |
 | `gpt-sol` @ `high`/`xhigh` | Small tasks that need more judgment. Prefer `high` over `xhigh`, except for 3D work, where `xhigh` is a lower-cost alternative to Opus or Astra @ `high` (see 3D work). |
 | `gpt-astra` @ `medium`/`high`/`xhigh`/`max` | Prefer `high`; `xhigh` for the hardest; `max` only if `xhigh` fell short. At `high`, also 3D scenes judged by eye: sets, lighting, camera, and sound (see 3D work). |
@@ -29,35 +29,35 @@ GPT routes accept prompts up to about 828k tokens; the 272k limit in ROUTING.md 
 
 | Proposer | Challenger | Escalate to | Claude-only challenger | Claude-only escalation |
 |---|---|---|---|---|
-| `craig-core:sonnet` @ `high` | `gpt-sol` @ `high` | `gpt-astra` @ `high` | `craig-core:opus` @ `medium` | `craig-core:opus` @ `high` |
-| `craig-core:haiku` @ `xhigh` | `gpt-terra` @ `high` | `gpt-sol` @ `medium` | `craig-core:opus` @ `medium` | `craig-core:opus` @ `high` |
-| `craig-core:haiku` @ `low` | `gpt-luna` @ `medium` | `gpt-sol` @ `medium` | `craig-core:opus` @ `medium` | `craig-core:opus` @ `high` |
+| `sonnet` @ `high` | `gpt-sol` @ `high` | `gpt-astra` @ `high` | `opus` @ `medium` | `opus` @ `high` |
+| `haiku` @ `xhigh` | `gpt-terra` @ `high` | `gpt-sol` @ `medium` | `opus` @ `medium` | `opus` @ `high` |
+| `haiku` @ `low` | `gpt-luna` @ `medium` | `gpt-sol` @ `medium` | `opus` @ `medium` | `opus` @ `high` |
 
 Cross-family proposers other than `gpt-astra` and `gpt-sol` (those are in ROUTING.md), where those routes are available:
 
 | Proposer | Challenger | Escalate to |
 |---|---|---|
-| `gpt-terra` @ `medium`/`high` | `craig-core:sonnet` @ `low` | `craig-core:opus` @ `medium` |
-| `gpt-luna`, `gpt-terra` @ `low`, `deepseek-flash` @ `low` | `craig-core:sonnet` @ `low` | `craig-core:opus` @ `medium` |
-| `deepseek-flash` @ `max` | `craig-core:opus` @ `high` | `gpt-astra` @ `high` |
+| `gpt-terra` @ `medium`/`high` | `sonnet` @ `low` | `opus` @ `medium` |
+| `gpt-luna`, `gpt-terra` @ `low`, `deepseek-flash` @ `low` | `sonnet` @ `low` | `opus` @ `medium` |
+| `deepseek-flash` @ `max` | `opus` @ `high` | `gpt-astra` @ `high` |
 
 ## Local gateway routes
 
-The `gpt-*` routes reach OpenAI models over the `utraque` proxy on `127.0.0.1:8317`, billed to the Codex subscription. The `deepseek-flash` route reaches DeepSeek's Anthropic-compatible endpoint over the same proxy and spends a prepaid DeepSeek API balance, so it is the only metered route. There is one route agent per model, and every `Agent` call passes `effort` (written "`route` @ `effort`", e.g. `craig-core:opus` @ `high`). The Claude route agents (`craig-core:opus`, `craig-core:sonnet`, `craig-core:haiku`, `craig-core:fable`) ship in the `craig-core` plugin; the `gpt-*` and `deepseek-*` route agents live in `~/.claude/agents/` on Craig's Mac only. When these routes count as available, and the Claude-only fallback when they do not, is the Route availability rule in ROUTING.md.
+The `gpt-*` routes reach OpenAI models over the `utraque` proxy on `127.0.0.1:8317`, billed to the Codex subscription. The `deepseek-flash` route reaches DeepSeek's Anthropic-compatible endpoint over the same proxy and spends a prepaid DeepSeek API balance, so it is the only metered route. There is one cross-family route agent per model, and every `Agent` call passes `effort` (written "`route` @ `effort`", e.g. `opus` @ `high`). A Claude route is the built-in `general-purpose` agent with `model` set to the route's name (`craig-core:worker` in Claude chat); the `gpt-*` and `deepseek-*` route agents live in `~/.claude/agents/` on Craig's Mac only, because the Agent tool's `model` takes Claude names only. When these routes count as available, and the Claude-only fallback when they do not, is the Route availability rule in ROUTING.md.
 
 | Route | Model name sent | Nearest Claude score (benchmark comparison only; some of these efforts are not allowed routes) | Allowed efforts |
 |---|---|---|---|
-| `gpt-astra` | `astra` (GPT-6.3 Astra) | `craig-core:sonnet` @ `high` (at `medium`), `craig-core:fable` @ `high` (at `high`), `craig-core:opus` @ `medium` (at `xhigh`), `craig-core:opus` @ `high` (at `max`) | `medium`, `high`, `xhigh`, `max` |
-| `gpt-sol` | `sol` (GPT-6.2 Sol) | `craig-core:sonnet` @ `medium` (at `medium`), between `craig-core:sonnet` @ `medium` and @ `high` (at `high`/`xhigh`) | `medium`, `high`, `xhigh` |
-| `gpt-luna` | `luna` (GPT-6 Luna) | `craig-core:haiku` @ `low` | `low`, `medium` |
-| `gpt-terra` | `terra` (GPT-6.1 Terra) | `craig-core:haiku` @ `high` (at `low`), `craig-core:haiku` @ `max` (at `medium`), `craig-core:sonnet` @ `low` (at `max`) | `low`, `medium`, `high` |
-| `deepseek-flash` | `deepseek-flash` (V4.1 Flash 1214) | between `craig-core:haiku` @ `max` and `craig-core:sonnet` @ `low` (at `max`) | `low`, `max` |
+| `gpt-astra` | `astra` (GPT-6.3 Astra) | `sonnet` @ `high` (at `medium`), `fable` @ `high` (at `high`), `opus` @ `medium` (at `xhigh`), `opus` @ `high` (at `max`) | `medium`, `high`, `xhigh`, `max` |
+| `gpt-sol` | `sol` (GPT-6.2 Sol) | `sonnet` @ `medium` (at `medium`), between `sonnet` @ `medium` and @ `high` (at `high`/`xhigh`) | `medium`, `high`, `xhigh` |
+| `gpt-luna` | `luna` (GPT-6 Luna) | `haiku` @ `low` | `low`, `medium` |
+| `gpt-terra` | `terra` (GPT-6.1 Terra) | `haiku` @ `high` (at `low`), `haiku` @ `max` (at `medium`), `sonnet` @ `low` (at `max`) | `low`, `medium`, `high` |
+| `deepseek-flash` | `deepseek-flash` (V4.1 Flash 1214) | between `haiku` @ `max` and `sonnet` @ `low` (at `max`) | `low`, `max` |
 
 ### Effort mechanics
 
 Measured on Claude Code 2.1.306, 2026-10-21, except where dated otherwise.
 
-- **The Agent tool's `effort` parameter** (`low|medium|high|xhigh|max`) reaches the API as `output_config.effort`. Precedence: Agent `effort` > agent frontmatter `effort` > parent session effort. A forgotten parameter silently inherits the parent's effort, which is why CLAUDE.md requires it; craig-core's hooks module enforces it with a `tool.call` hook on the Agent tool (absent in sessions without mods).
+- **The Agent tool's `effort` parameter** (`low|medium|high|xhigh|max`) reaches the API as `output_config.effort`. Precedence: Agent `effort` > agent frontmatter `effort` > parent session effort. A forgotten parameter silently inherits the parent's effort, which is why CLAUDE.md requires it; craig-core-hooks' module enforces it with a `tool.call` hook on the Agent tool (absent in sessions without mods).
 - **The Agent `model` parameter accepts only `sonnet|opus|haiku|fable`.** Any other string, including a GPT alias or a full Claude model ID, fails with `InputValidationError`. A non-Claude model therefore needs an agent file whose frontmatter `model:` names it, which is why the `gpt-*` and `deepseek-*` routes are agent files.
 - **The Agent `model` aliases** `fable`, `opus`, and `sonnet` resolve to `claude-fable-5-2` (probe 2026-11-09), `claude-opus-5-6`, and `claude-sonnet-5-6` (probes 2026-12-21: Opus at `medium` and `max`, Sonnet at `low` and `medium`). `utraque`'s `/v1/models` still listed Opus 5.5 and Sonnet 5.5 on that date; 5.6 requests pass through.
 - **`utraque` resolves effort as model-name suffix > body `output_config.effort` > default**, and logs `effort_source` (`suffix|body|default`) beside `effort_requested` and `effort_applied`. Use bare aliases (`sol`, `astra`, `luna`, `terra`) so the Agent parameter decides; a suffixed alias (`sol-high`) would override it.
@@ -108,12 +108,12 @@ Artificial Analysis Intelligence Index v5.1 @ cost per index task, all rows read
 
 - **GPT-6.3 Astra `persistent`** (a level the table has no column for, no route) has no v5.1 score; on v5.0.2 it scored 63 @ $18.53, below `max`.
 - **DeepSeek Flash is measured at `high` and `max` only;** its `low` is unmeasured.
-- **Haiku prices by per-request prompt length:** up to 100k tokens $0.10/$0.50 per 1M input/output; above 100k every category rises 5x. That drives the ROUTING.md rule limiting `craig-core:haiku` to prompts expected to stay under 100k. AA's v5.1 costs appear to include the surcharge (the average output price they imply is about $2 per 1M at `xhigh`), so work that stays under 100k costs less than the table shows, at best a fifth of it. The starting context of a Claude sub-agent is about 41,000 tokens with a one-line brief (first request of the Opus and Sonnet probes, 2026-12-21; a `gpt-astra` reviewer started at 26,000), and 122 of 235 Haiku sub-agents (2026-11-01 to 2026-12-17) passed 100,000 input tokens in at least one request, so ROUTING.md says to count the starting context and the expected tool output.
-- **Haiku's long-context recall is unmeasured**, so prompts above 100k go to `gpt-sol` @ `medium`, or to `craig-core:sonnet` @ `low` when Sol is unavailable.
+- **Haiku prices by per-request prompt length:** up to 100k tokens $0.10/$0.50 per 1M input/output; above 100k every category rises 5x. That drives the ROUTING.md rule limiting `haiku` to prompts expected to stay under 100k. AA's v5.1 costs appear to include the surcharge (the average output price they imply is about $2 per 1M at `xhigh`), so work that stays under 100k costs less than the table shows, at best a fifth of it. The starting context of a Claude sub-agent is about 41,000 tokens with a one-line brief (first request of the Opus and Sonnet probes, 2026-12-21; a `gpt-astra` reviewer started at 26,000), and 122 of 235 Haiku sub-agents (2026-11-01 to 2026-12-17) passed 100,000 input tokens in at least one request, so ROUTING.md says to count the starting context and the expected tool output.
+- **Haiku's long-context recall is unmeasured**, so prompts above 100k go to `gpt-sol` @ `medium`, or to `sonnet` @ `low` when Sol is unavailable.
 - **Haiku is not the small-task default:** Sonnet @ `low` (46 @ $0.56) and Sol @ `medium` (48 @ $0.47) score 15 and 17 points above Haiku @ `xhigh` (31). No Haiku @ `max`: 34 points, 12 below Sonnet @ `low`.
-- **No `craig-core:sonnet` @ `xhigh` or @ `max`:** `craig-core:opus` @ `low` (59 @ $1.44) dominates both (57 @ $2.83, 59 @ $7.89).
-- **No `craig-core:opus` @ `low`:** it ties `medium` (58.7 against 58.9) at 11% less cost, so it duplicates it; `medium` is Anthropic's default.
-- **No `craig-core:fable` effort but `high`:** Opus @ `low` matches or beats Fable @ `low` to `xhigh` at lower cost, and Opus @ `xhigh` ties Fable @ `max` (62) at about a tenth of the cost. `high` stays only for a second model's view, or when Opus @ `max` stalls.
+- **No `sonnet` @ `xhigh` or @ `max`:** `opus` @ `low` (59 @ $1.44) dominates both (57 @ $2.83, 59 @ $7.89).
+- **No `opus` @ `low`:** it ties `medium` (58.7 against 58.9) at 11% less cost, so it duplicates it; `medium` is Anthropic's default.
+- **No `fable` effort but `high`:** Opus @ `low` matches or beats Fable @ `low` to `xhigh` at lower cost, and Opus @ `xhigh` ties Fable @ `max` (62) at about a tenth of the cost. `high` stays only for a second model's view, or when Opus @ `max` stalls.
 
 ### Route benchmark, 2026-12-22
 
@@ -121,8 +121,8 @@ Source: `~/Claude/Projects/route-benchmark/COMPARISON.md` on Craig's Mac. 53 tas
 
 | Route | No fair check failed, after review | As first graded | Cost per attempt (list price) | Median time |
 |---|---|---|---|---|
-| `craig-core:opus` @ `medium` | 52/53 | 51/53 | $1.48 | 4.1 min |
-| `craig-core:sonnet` @ `low` | 51/53 | 50/53 | $0.55 | 2.8 min |
+| `opus` @ `medium` | 52/53 | 51/53 | $1.48 | 4.1 min |
+| `sonnet` @ `low` | 51/53 | 50/53 | $0.55 | 2.8 min |
 | `gpt-sol` @ `medium` | 53/53 | 47/53 | $0.75 (lower limit) | 5.8 min |
 | `gpt-terra` @ `high` | 48/53 | 48/53 | $0.16 (lower limit) | 3.6 min |
 | `deepseek-flash` @ `max` | 14/15 | 14/15 | $0.11 (partly off-peak) | 7.0 min |
@@ -218,14 +218,14 @@ Sources, checked 2026-12-21: [AA Flash 1214](https://artificialanalysis.ai/model
 
 - **Sol @ `medium` (48 @ $0.47) outscores Terra @ `xhigh` (41 @ $0.46) at about the same cost and Terra @ `max` (47 @ $1.08) at under half the cost,** and Sol also leads Terra on the CAD tests under 3D work, so Terra's `xhigh` and `max` have no use and are not allowed.
 - **Astra @ `max` (61 @ $8.06, 16.3 minutes per task) is kept only for where `xhigh` (59 @ $3.37, 7.5 minutes) fell short.** Astra @ `low` (39 @ $0.41) is dropped because Sol @ `medium` (48 @ $0.47) outscores it at about the same cost. `persistent` has no route.
-- **Sol @ `medium`/`high`** is the small-task route; at `high` it also challenges `craig-core:sonnet` @ `high` (the pairing tables are authoritative).
-- **Astra** challenges `craig-core:opus` work at `medium`, with `high` as escalation (see Subscription quota), and takes Fable work, design calls, security design and review, escalation, and the hardest work.
+- **Sol @ `medium`/`high`** is the small-task route; at `high` it also challenges `sonnet` @ `high` (the pairing tables are authoritative).
+- **Astra** challenges `opus` work at `medium`, with `high` as escalation (see Subscription quota), and takes Fable work, design calls, security design and review, escalation, and the hardest work.
 - **Observation, no rule change:** Sol @ `max` (54 @ $1.14) and Astra @ `medium` (54 @ $1.20) nearly tie on score and API cost, but Astra takes 2.9 minutes per task against Sol's 11.4.
 - **Observation, no rule change:** Sol @ `low` (36 @ $0.22) outscores Haiku @ `xhigh` (31) and trails Terra @ `high` (38 @ $0.31); a candidate `gpt-sol` @ `low` row for bulk work at the next refresh.
 
 ### 3D work
 
-Checked 2026-12-27. Prefer `craig-core:opus` @ `high` for CAD, exact geometry, rigging, and character motion; `gpt-astra` @ `high` for scenes judged by eye; `gpt-sol` @ `xhigh` as the cheaper option. The normal pairing rows supply the challengers.
+Checked 2026-12-27. Prefer `opus` @ `high` for CAD, exact geometry, rigging, and character motion; `gpt-astra` @ `high` for scenes judged by eye; `gpt-sol` @ `xhigh` as the cheaper option. The normal pairing rows supply the challengers.
 
 - **BenchCAD 2.1 Core, run by Kaggle at `max`** ([BenchLM's copy of the Kaggle board](https://benchlm.ai/benchmarks/benchcad)): GPT-6.3 Astra 86.7%, GPT-6.2 Astra 86.2%, Fable 5.2 74.1%, GPT-6.2 Sol 73.3%, GPT-6.1 Terra 61.5%, Opus 5.5 59.4%. Opus 5.6 has no row. The 100 cases include circuit schematics as well as CAD.
 - **BenchCAD 2.1 Core, run by the vendors in their own harnesses** ([leaderboard](https://benchcad.com/leaderboard)), score @ cost per case; "~" marks chart readings, and all Claude costs are estimates:
@@ -247,17 +247,17 @@ Checked 2026-12-27. Prefer `craig-core:opus` @ `high` for CAD, exact geometry, r
 
 Craig (2026-12-21): the Codex subscription no longer runs out faster than the Claude one, so neither family is preferred on quota grounds; score, API cost, and task shape decide. API cost per task does not predict subscription quota use, and the conversion is unmeasured.
 
-Craig's decision (2026-12-11): `craig-core:opus` work is challenged by `gpt-astra` @ `medium`, with `gpt-astra` @ `high` as escalation, after OpenAI tripled GPT-6.3 Astra usage on his ChatGPT Pro plan (the plan behind the Codex subscription). His words: quota "probably will be fine; if we're burning too fast we can revert to sol", that is, to `gpt-sol` @ `high`. Opus @ `max` starts at `gpt-astra` @ `high`. Watch `codex_quota.primary.used_percent` in `GET /healthz`.
+Craig's decision (2026-12-11): `opus` work is challenged by `gpt-astra` @ `medium`, with `gpt-astra` @ `high` as escalation, after OpenAI tripled GPT-6.3 Astra usage on his ChatGPT Pro plan (the plan behind the Codex subscription). His words: quota "probably will be fine; if we're burning too fast we can revert to sol", that is, to `gpt-sol` @ `high`. Opus @ `max` starts at `gpt-astra` @ `high`. Watch `codex_quota.primary.used_percent` in `GET /healthz`.
 
 ## Cross-family verification
 
 The pairing rule, the pairing rows for the default proposers with their Claude-only columns, the tiebreak, and the security override live in ROUTING.md; the rows for other proposers are under Rows kept here, above. In addition, when cross-family routes are available:
 
-- `craig-core:sonnet` @ `high` is also an acceptable routine challenger for `gpt-sol` @ `medium`.
+- `sonnet` @ `high` is also an acceptable routine challenger for `gpt-sol` @ `medium`.
 - `deepseek-flash` is a fit challenger when metered-cheap is the right price for a second opinion.
 
 ### Security routing and refusals
 
-Why ROUTING.md routes security by refusal risk, not topic: security design and review go to the route least likely to refuse (Claude-only: prefer `craig-core:opus` @ `high` or @ `xhigh` over `craig-core:fable` and `craig-core:haiku`, because Fable often answers security work from an older Opus and a Haiku refusal is final), and writing code with a security purpose is ordinary execution routed by the routing table. These routes are preferences, not bans: a refusal moves that task to another family under the after-a-refusal rule. Anthropic re-routes most cybersecurity tasks on Opus and Fable to an older Opus (for Opus 5.6 it does not name the fallback model), and higher-risk ones on Sonnet visibly fall back to an older Sonnet, so no Claude route is full-strength for security and a Claude route reviewing GPT's security work may be running the older model. Routine bug finding and fixing in normal development is unaffected, which is why code with a security purpose stays ordinary execution. Fable 5.2 still blocks most cybersecurity tasks and answers them from Opus 4.8 (and biology from Opus 5), with about 55% fewer false-positive blocks than Fable 5.1, and it hands a small set of AI-R&D topics (such as kernel development on some nonstandard accelerators) to Opus 5 transparently. Haiku has no fallback: a cyber-classifier decline returns `stop_reason: "refusal"` and stays declined, so Haiku is a poor first choice for security design, review, or classifier-prone work, and a Haiku refusal moves that task to another route under the after-a-refusal rule. A Claude-only security check is reported as same-family and as possibly run on an older Opus. On 2026-11-18 an orchestrator read the security-routing line as covering every edit in a security task and sent about ten routine code-writing tasks to `gpt-astra` @ `high`, spending Codex quota on leaf work that was not refusal-prone.
+Why ROUTING.md routes security by refusal risk, not topic: security design and review go to the route least likely to refuse (Claude-only: prefer `opus` @ `high` or @ `xhigh` over `fable` and `haiku`, because Fable often answers security work from an older Opus and a Haiku refusal is final), and writing code with a security purpose is ordinary execution routed by the routing table. These routes are preferences, not bans: a refusal moves that task to another family under the after-a-refusal rule. Anthropic re-routes most cybersecurity tasks on Opus and Fable to an older Opus (for Opus 5.6 it does not name the fallback model), and higher-risk ones on Sonnet visibly fall back to an older Sonnet, so no Claude route is full-strength for security and a Claude route reviewing GPT's security work may be running the older model. Routine bug finding and fixing in normal development is unaffected, which is why code with a security purpose stays ordinary execution. Fable 5.2 still blocks most cybersecurity tasks and answers them from Opus 4.8 (and biology from Opus 5), with about 55% fewer false-positive blocks than Fable 5.1, and it hands a small set of AI-R&D topics (such as kernel development on some nonstandard accelerators) to Opus 5 transparently. Haiku has no fallback: a cyber-classifier decline returns `stop_reason: "refusal"` and stays declined, so Haiku is a poor first choice for security design, review, or classifier-prone work, and a Haiku refusal moves that task to another route under the after-a-refusal rule. A Claude-only security check is reported as same-family and as possibly run on an older Opus. On 2026-11-18 an orchestrator read the security-routing line as covering every edit in a security task and sent about ten routine code-writing tasks to `gpt-astra` @ `high`, spending Codex quota on leaf work that was not refusal-prone.
 
 Anthropic's and OpenAI's classifiers also over-refuse defensive work on Craig's own systems: sysadmin tasks such as CA certificate repair, and network scans for insecure devices, have drawn refusals from both families. GPT-6.2 Sol launched (2026-11-17) with tighter cybersecurity safeguards that OpenAI says "also restrict some legitimate vulnerability research and security testing workflows", plus increased restrictions on dual-use biological requests; whether GPT-6.3 Astra carries the same safeguards is unverified; OpenAI's reduced-refusal access (its Daybreak program) covers only GPT-6 Astra and is not part of the subscription. DeepSeek filters least; Craig expects it to refuse far less. Hence the ROUTING.md rule: route by refusal risk, not topic; code with a security purpose follows the routing table; prefer `gpt-astra` for security design and review; prefer `deepseek-flash` @ `max` for work that classifiers often block; after a refusal, move that task to another family, DeepSeek last; the refusing family stays in use for other work. The leg is a metered third-party API: send only what the task needs, never private keys or credentials. Craig's direction (2026-11-18) is that routing rules are advice, not bans, because a refusal or downgrade is not certain and the after-a-refusal rule handles it.

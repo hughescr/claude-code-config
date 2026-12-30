@@ -7,7 +7,7 @@ argument-hint: "[model names and/or URLs describing them]"
 
 # Routing refresh
 
-Procedure for changing which models the routes use. The facts live in `EVIDENCE.md` beside this file, never here. Paths below are relative to `~/.claude/my-plugins/craig-core/` unless absolute.
+Procedure for changing which models the routes use. The facts live in `EVIDENCE.md` beside this file, never here. Paths below are relative to `~/.claude/my-plugins/` unless absolute. This runs on Craig's Mac, where both plugins' sources are.
 
 Arguments: $ARGUMENTS
 
@@ -47,12 +47,13 @@ Keep probes tiny; they spend subscription quota.
 
 Show Craig the planned diffs for:
 
-- `instructions/ROUTING.md`: the routing table (one row per route: its default effort, its other allowed efforts, and the default use) and the pairing table for the default proposers. Keep that file short; it loads into every main session, and every sub-agent that delegates reads it. `instructions/budget.json` holds its budget.
+- `craig-core-hooks/instructions/ROUTING.md`: the routing table (one row per route: its default effort, its other allowed efforts, and the default use) and the pairing table for the default proposers. Keep that file short; it loads into every main session, and every sub-agent that delegates reads it. `craig-core-hooks/instructions/budget.json` holds its budget.
+- `craig-core/skills/chat-instructions/SKILL.md`: the short Claude-only route table that Claude chat uses.
 - `~/.codex/AGENTS.md`: OpenAI routing/pairing tables and the single catalog-slug mapping line (no Claude or DeepSeek models). `~/.codex` is not under git: back up before editing and show its diff in the proposal.
-- The route agent file(s): `~/.claude/agents/` for `gpt-*` and `deepseek-*`, `agents/` here for Claude routes. The description lists the allowed efforts.
-- The `ROUTE_AGENTS` list in `hooks/loadout.ts` (the module's route-and-effort check), when a route is added or removed.
-- `README.md`, if it lists routes.
-- `skills/routing-refresh/EVIDENCE.md`, including its "Rows kept here, not in ROUTING.md" section (the uses of the other efforts and the pairing rows for the other proposers).
+- The cross-family route agent file(s) in `~/.claude/agents/` (`gpt-*`, `deepseek-*`). The description lists the allowed efforts. Claude routes have no agent file: they are `general-purpose` with a `model`.
+- The route lists in `craig-core-hooks/hooks/loadout.ts` (the module's check of Agent calls), when a route is added or removed.
+- The two plugins' `README.md`, if they list routes.
+- `craig-core/skills/routing-refresh/EVIDENCE.md`, including its "Rows kept here, not in ROUTING.md" section (the uses of the other efforts and the pairing rows for the other proposers).
 
 Flag every point where the evidence contradicts Craig's request. Do not edit anything until he approves.
 
@@ -60,9 +61,10 @@ Flag every point where the evidence contradicts Craig's request. Do not edit any
 
 - Delegate the edits to sub-agents per the ROUTING.md routing tables. Replace superseded facts; do not leave "previously" or "superseded" notes.
 - Run these checks and report their results:
-  - `bash "${CLAUDE_SKILL_DIR}/../../tests/routes.test.sh"` (the route list against the agent files and ROUTING.md)
-  - `claude plugin test "${CLAUDE_SKILL_DIR}/../.."` (the module, the route-and-effort check included)
-  - `bun "${CLAUDE_SKILL_DIR}/../../tests/budget.ts"` (the instruction budgets; ROUTING.md counts toward the main session's base)
+  - `bash ~/.claude/my-plugins/craig-core-hooks/tests/routes.test.sh` (the route lists against the agent files and ROUTING.md)
+  - `command claude plugin test ~/.claude/my-plugins/craig-core-hooks` (the module, the check of Agent calls included)
+  - `bun ~/.claude/my-plugins/craig-core-hooks/tests/budget.ts` (the instruction budgets; ROUTING.md counts toward the main session's base)
+  - `bun ~/.claude/my-plugins/craig-core/tests/chat-texts.ts` (the chat copies of the instructions)
 - Get one cross-family check of the table edits (the pairing table especially), using the ROUTING.md pairing rule.
 - Sweep for old-model pins: search the instruction files, agent files, skills, and docs for retired model names and IDs, and prefer floating aliases.
 - Do not commit unless Craig asks.

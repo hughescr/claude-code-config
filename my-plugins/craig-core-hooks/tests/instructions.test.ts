@@ -202,7 +202,7 @@ async function sessionStart(
 }
 
 async function subagentStart($: Engine, cwd: string): Promise<string[]> {
-  const out = await $.classic.SubagentStart({ agent_id: 'a1', agent_type: 'craig-core:haiku', cwd })
+  const out = await $.classic.SubagentStart({ agent_id: 'a1', agent_type: 'general-purpose', cwd })
   return out.additionalContext ?? []
 }
 
@@ -375,11 +375,11 @@ describe('prompt.context and the native CLAUDE.md', () => {
     expect(await contextNames($, [NATIVE])).toEqual([])
   })
 
-  test('a user CLAUDE.md linked to any craig-core common file counts as native', async ($, on) => {
+  test('a user CLAUDE.md linked to any craig-core-hooks common file counts as native', async ($, on) => {
     const linked: InstructionFile = { ...NATIVE, content: 'an older checkout of the common text' }
     world(on, {
       root: PLAIN,
-      realPaths: { [NATIVE.path]: `${HOME}/.claude/my-plugins/craig-core/instructions/COMMON-CLAUDE.md` },
+      realPaths: { [NATIVE.path]: `${HOME}/.claude/my-plugins/craig-core-hooks/instructions/COMMON-CLAUDE.md` },
     })
     expect(await contextNames($, [linked])).toEqual([])
   })
@@ -394,7 +394,7 @@ describe('prompt.context and the native CLAUDE.md', () => {
     test(`a ${kind} file never counts, by its text or by its path`, async ($, on) => {
       world(on, { root: PLAIN })
       const sameText: InstructionFile = { path: `${REPO}/CLAUDE.md`, kind, content: text('COMMON-CLAUDE.md') }
-      const samePath: InstructionFile = { path: `${REPO}/vendor/craig-core/instructions/COMMON-CLAUDE.md`, kind, content: 'x' }
+      const samePath: InstructionFile = { path: `${REPO}/vendor/craig-core-hooks/instructions/COMMON-CLAUDE.md`, kind, content: 'x' }
       expect(await contextNames($, [sameText])).toEqual(['COMMON-CLAUDE.md'])
       expect(await contextNames($, [samePath])).toEqual(['COMMON-CLAUDE.md'])
     })
@@ -409,6 +409,7 @@ describe('classic.SessionStart', () => {
       expect(mine).toContain(`<!-- craig-core: ${name} -->\n${text(name)}`)
     }
     expect(mine).toContain('Cross-family routes: unavailable in this session')
+    expect(mine).toContain('Use only Claude routes and')
     expect(mine).not.toContain('omit effort')
   })
 

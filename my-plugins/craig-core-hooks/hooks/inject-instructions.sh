@@ -15,7 +15,7 @@
 #      and the effort line on entrypoints other than cli and sdk-cli;
 #   2. instructions/MAIN-CLAUDE.md;
 #   3. instructions/COMMON-CLAUDE.md, unless $HOME/.claude/CLAUDE.md is a
-#      craig-core common file, which Claude Code then loads natively;
+#      craig-core-hooks common file, which Claude Code then loads natively;
 #   4. <project>/.claude/MAIN-CLAUDE.md, when the project has one that passes
 #      the policy at check_project, under a marker of its own that says these
 #      are the project's instructions, not Craig's; else a line naming it.
@@ -75,15 +75,15 @@ resolve() {
 
 # True when $HOME/.claude/CLAUDE.md is craig-core's common file, so Claude Code
 # already loads it natively. Locally the plugin may run from a cached copy
-# while the symlink points into the checkout, so any craig-core common file
-# counts, as does a byte-identical copy.
+# while the symlink points into the checkout, so any craig-core-hooks common
+# file counts, as does a byte-identical copy.
 native_common() {
   [ -n "${HOME:-}" ] || return 1
   _target=$(resolve "$HOME/.claude/CLAUDE.md") || return 1
   _own=$(resolve "$instructions/COMMON-CLAUDE.md") || return 1
   [ "$_target" = "$_own" ] && return 0
   case $_target in
-    */craig-core/instructions/COMMON-CLAUDE.md) return 0 ;;
+    */craig-core-hooks/instructions/COMMON-CLAUDE.md) return 0 ;;
   esac
   cmp -s "$_target" "$_own"
 }
@@ -116,7 +116,7 @@ availability() {
   else
     _why="no gpt-*/deepseek-* agents are installed"
   fi
-  printf '%s\n' "Cross-family routes: unavailable in this session ($_why). Use only craig-core:* routes and the Claude-only columns of the ROUTING.md pairing table, and report every check as same-family."
+  printf '%s\n' "Cross-family routes: unavailable in this session ($_why). Use only Claude routes and the Claude-only columns of the ROUTING.md pairing table, and report every check as same-family."
 }
 
 # notice: the first part. $common is set (COMMON is not native) before it runs,

@@ -36,12 +36,16 @@ MARKER=$(sed -n "s/^export const FALLBACK_MARKER = '\(.*\)'$/\1/p" "$PLUGIN/hook
 # home_proxy:    no CLAUDE.md, but the local gpt-*/deepseek-* agents exist
 mkdir -p "$FIX/home_none"
 mkdir -p "$FIX/home_repo/.claude/my-plugins"
-cp -R "$PLUGIN" "$FIX/home_repo/.claude/my-plugins/craig-core"
-ln -s my-plugins/craig-core/instructions/COMMON-CLAUDE.md "$FIX/home_repo/.claude/CLAUDE.md"
-mkdir -p "$FIX/home_cache/.claude/my-plugins" "$FIX/home_cache/.claude/plugins/cache/craigs-claude-plugins/craig-core"
-cp -R "$PLUGIN" "$FIX/home_cache/.claude/my-plugins/craig-core"
-cp -R "$PLUGIN" "$FIX/home_cache/.claude/plugins/cache/craigs-claude-plugins/craig-core/0e5846f"
-ln -s my-plugins/craig-core/instructions/COMMON-CLAUDE.md "$FIX/home_cache/.claude/CLAUDE.md"
+cp -R "$PLUGIN" "$FIX/home_repo/.claude/my-plugins/craig-core-hooks"
+ln -s my-plugins/craig-core-hooks/instructions/COMMON-CLAUDE.md "$FIX/home_repo/.claude/CLAUDE.md"
+mkdir -p "$FIX/home_cache/.claude/my-plugins" "$FIX/home_cache/.claude/plugins/cache/craigs-claude-plugins/craig-core-hooks"
+cp -R "$PLUGIN" "$FIX/home_cache/.claude/my-plugins/craig-core-hooks"
+cp -R "$PLUGIN" "$FIX/home_cache/.claude/plugins/cache/craigs-claude-plugins/craig-core-hooks/0e5846f"
+ln -s my-plugins/craig-core-hooks/instructions/COMMON-CLAUDE.md "$FIX/home_cache/.claude/CLAUDE.md"
+# The checkout is a later version than the cached copy, so only its path can tell. The cached MAIN is short, so that
+# a common file taken for not native would fit in the output and show.
+printf 'A later line.\n' >>"$FIX/home_cache/.claude/my-plugins/craig-core-hooks/instructions/COMMON-CLAUDE.md"
+printf 'Small main rules.\n' >"$FIX/home_cache/.claude/plugins/cache/craigs-claude-plugins/craig-core-hooks/0e5846f/instructions/MAIN-CLAUDE.md"
 mkdir -p "$FIX/home_copy/.claude"
 cp "$INSTR/COMMON-CLAUDE.md" "$FIX/home_copy/.claude/CLAUDE.md"
 mkdir -p "$FIX/home_other/.claude"
@@ -51,8 +55,8 @@ ln -s /nonexistent/COMMON-CLAUDE.md "$FIX/home_dangling/.claude/CLAUDE.md"
 mkdir -p "$FIX/home_proxy/.claude/agents"
 printf -- '---\nname: gpt-sol\n---\n' >"$FIX/home_proxy/.claude/agents/gpt-sol.md"
 
-REPO_ROOT="$FIX/home_repo/.claude/my-plugins/craig-core"
-CACHE_ROOT="$FIX/home_cache/.claude/plugins/cache/craigs-claude-plugins/craig-core/0e5846f"
+REPO_ROOT="$FIX/home_repo/.claude/my-plugins/craig-core-hooks"
+CACHE_ROOT="$FIX/home_cache/.claude/plugins/cache/craigs-claude-plugins/craig-core-hooks/0e5846f"
 
 # small: a copy of the plugin with short MAIN and COMMON files, so every part
 # fits and the exact text can be compared. big: MAIN over the cap.
@@ -110,7 +114,7 @@ proj_hdr() { printf '<!-- project instructions: %s -->\nThe instructions below a
 skipped() { printf "craig-core did not load this project's instructions from %s: %s." "$1" "$2"; }
 
 AVAIL_YES="Cross-family routes: available in this session (ANTHROPIC_BASE_URL is the utraque proxy and gpt-*/deepseek-* agents are installed). Use one only if its agent type is in the available-agents list."
-avail_no() { printf 'Cross-family routes: unavailable in this session (%s). Use only craig-core:* routes and the Claude-only columns of the ROUTING.md pairing table, and report every check as same-family.' "$1"; }
+avail_no() { printf 'Cross-family routes: unavailable in this session (%s). Use only Claude routes and the Claude-only columns of the ROUTING.md pairing table, and report every check as same-family.' "$1"; }
 EFFORT_GUIDANCE="If the Agent tool here has no effort parameter, omit effort: route agents then run at the session effort; pick the route by the table and ignore its effort."
 COMMON_HDR="<!-- craig-core: CLAUDE.md, Craig's global instructions (injected because ~/.claude/CLAUDE.md does not load them here) -->"
 NOT_INCLUDED="Not included (over this hook's 10,000-character limit): read"

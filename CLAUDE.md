@@ -1,1 +1,1 @@
-my-plugins/craig-core/instructions/COMMON-CLAUDE.md
+my-plugins/craig-core-hooks/instructions/COMMON-CLAUDE.md

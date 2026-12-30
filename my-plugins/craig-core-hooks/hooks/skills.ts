@@ -1,16 +1,19 @@
-// The short skill list of the Claude route agents: pure helpers for the `prompt.attachment` hook in register.ts.
+// The short skill list of the agents on a Claude route: pure helpers for the `prompt.attachment` hook in register.ts.
 
-import { ROUTE_AGENTS } from './loadout'
+import { GENERAL_PURPOSE } from './loadout'
 
-/** True for the Claude route agents, whose skill list is shortened. */
-export const isClaudeRoute = (type: string): boolean => type.startsWith('craig-core:') && ROUTE_AGENTS.includes(type)
+/** True for the agent that the Claude routes run as, whose skill list is shortened. */
+export const isClaudeRoute = (type: string): boolean => type === GENERAL_PURPOSE
 
 /** Leads the shortened skill list; a text that holds it is never shortened again. */
 export const SKILL_NAMES_NOTE =
   "Most skills below are listed by name only, to save context. Call the Skill tool with a skill's exact name when your brief, the project's instructions or a file that you follow names it, or when its name plainly fits your task: the call loads its full text."
 
-/** Skills whose description stays: a Claude route agent must find this one before its first gpt-* Agent call. */
-const DESCRIBED_SKILLS: readonly string[] = ['craig-core:gpt-briefing']
+/**
+ * Skills whose description stays: an agent on a Claude route must find gpt-briefing before its first gpt-* Agent call,
+ * and must see that chat-instructions is not for it.
+ */
+const DESCRIBED_SKILLS: readonly string[] = ['craig-core:gpt-briefing', 'craig-core:chat-instructions']
 
 /** A description with this phrase, Claude Code's own for a skill that only the user may start, stays too. */
 const FORBIDS_CALL = /never call it yourself/iu

@@ -5,7 +5,7 @@ import {
   MCP_TOOL,
   type ProjectKind,
   RECOVERY,
-  ROUTE_AGENTS,
+  ROUTE_AGENT_TYPES,
   ROUTING_FILE,
   composeStart,
   contextFiles,
@@ -53,12 +53,16 @@ import { isClaudeRoute, shortenSkillList } from './skills'
  * - `turn.start` (main loop): asks for `prompt.context` again once when what it delivered is unknown (a reload, a
  *   failed answer), and whenever the session root's project type changed (a `git init`, a new package.json). The
  *   start events detect afresh rather than trust the turn's cached answer.
- * - `prompt.attachment` (`skill_listing`): a Claude route agent gets the skill list as names, with few descriptions; it
- *   keeps the Skill tool and every skill. On any doubt it gets the engine's list.
- * - `tool.call` (Agent): denies a route agent called with `model`, or without `effort` on the CLI (cli/sdk-cli).
- * - `tool.offer` (MCP tools, a loop's list only): a route agent whose own directory is a code project is shown only
- *   the tools of the servers that the project's `.claude-mixins` names; on any error it is shown them all. The
- *   servers' instructions are not touched: the engine sends those of the servers whose tools the agent is offered.
+ * - `prompt.attachment` (`skill_listing`): a Claude route (the general-purpose agent) gets the skill list as names, with
+ *   few descriptions; it keeps the Skill tool and every skill. On any doubt it gets the engine's list.
+ * - `tool.call` (Agent): denies a Claude route called without `model`, a cross-family route agent called with `model`,
+ *   and craig-core:worker, which is for Claude chat; on the CLI (cli/sdk-cli) also either route without `effort`.
+ * - `tool.offer` (MCP tools, a loop's list only): a route agent (general-purpose or cross-family) whose own directory
+ *   is a code project is shown only the tools of the servers that the project's `.claude-mixins` names; on any error
+ *   it is shown them all. The servers' instructions are not touched: the engine sends those of the servers whose tools
+ *   the agent is offered.
+ *
+ * An Agent call that names no type runs as general-purpose, and the engine reports the agent under that type.
  *
  * A hook that fails is skipped by the engine. Each `.catch` handler keeps what the hooks beneath it answered and adds
  * a short notice that names the files to read, so a failure never leaves a conversation without the instructions
@@ -207,8 +211,8 @@ export const register: Register = on => {
     return { ...below, additionalContext: [...(below.additionalContext ?? []), RECOVERY.subagent(instructionsDir($))] }
   })
 
-  // A sub-agent re-reads the skill list on every request, and Claude route agents seldom use a skill that no brief or
-  // instruction names. Names are enough to call one.
+  // A sub-agent re-reads the skill list on every request, and agents on a Claude route seldom use a skill that no brief
+  // or instruction names. Names are enough to call one.
   on('prompt.attachment', { type: 'skill_listing' }, async ($, e, next) => {
     const below = await next(e)
     if (e.agentId === undefined || below.text === null) return below
@@ -239,7 +243,7 @@ export const register: Register = on => {
     const entrypoint = await $.env.get('CLAUDE_CODE_ENTRYPOINT')
     const problem = routeCallProblem(e, entrypoint)
     if (problem === undefined) return next(e)
-    debug($, `tool.call Agent ${String(e.subagent_type)}: denied`)
+    debug($, `tool.call Agent ${e.subagent_type || '(no type)'}: denied`)
     return { deny: problem }
   }).catch(($, e, next) => {
     // A broken check must not block all delegation: the call goes on, and the failure is told.
@@ -251,7 +255,7 @@ export const register: Register = on => {
   // list is shaped, never a call: a tool that was shown must keep working.
   on('tool.offer', { tool: MCP_TOOL, for: 'list' }, async ($, e, next) => {
     const offer = await next(e)
-    if (e.agentId === undefined || !offer.isOffered || !ROUTE_AGENTS.includes(e.subagentType ?? '')) return offer
+    if (e.agentId === undefined || !offer.isOffered || !ROUTE_AGENT_TYPES.includes(e.subagentType ?? '')) return offer
     // A skill's own tools must stay: a brief may name the skill.
     if (!isServerTool(e.tool, e.provider.plugin)) return offer
     let found = agentDetections.get(e.agentId)

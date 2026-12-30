@@ -3,12 +3,13 @@ import type { Engine } from 'claude-code/testing'
 import { describe, expect, mock, test } from 'claude-code/testing'
 import { SKILL_NAMES_NOTE, isClaudeRoute, shortenSkillList } from '../hooks/skills'
 
-// The skill list of the Claude route agents (the `prompt.attachment` hook in hooks/register.ts). LIST has the format
+// The skill list of the agents on a Claude route (the `prompt.attachment` hook in hooks/register.ts). LIST has the format
 // of Claude Code 2.1.356: a lead line, `- name: description` entries, some over several lines, and a closing note.
 
 const LEAD = 'The following skills are available for use with the Skill tool:'
 const BRIEFING = '- craig-core:gpt-briefing: How to write the prompt for gpt-sol. Load before the first brief.'
-const SHIP = '- ship-local (ship): Commit and push. - Never call it yourself: only a line that the user types starts it.'
+const CHAT = '- craig-core:chat-instructions: Rules for Claude chat. Never load it in Claude Code or in a sub-agent.'
+const SHIP ='- ship-local (ship): Commit and push. - Never call it yourself: only a line that the user types starts it.'
 const LIST = [
   LEAD,
   '',
@@ -18,6 +19,7 @@ const LIST = [
   'TRIGGER — read FIRST: whenever the prompt names Claude.',
   '',
   'SKIP only when another provider is worked on.',
+  CHAT,
   SHIP,
   '- apps/web:deploy: Deploy the web app',
   '- anthropic-skills:pdf: Read and write PDF files',
@@ -25,20 +27,23 @@ const LIST = [
   '',
   'This list is shortened to save room: a description that ends in … is cut there.',
 ].join('\n')
-const SHORT = [LEAD, SKILL_NAMES_NOTE, 'zellij:zellij, claude-api, apps/web:deploy, anthropic-skills:pdf, bare', `${BRIEFING}\n${SHIP}`].join('\n\n')
+const SHORT = [LEAD, SKILL_NAMES_NOTE, 'zellij:zellij, claude-api, apps/web:deploy, anthropic-skills:pdf, bare', `${BRIEFING}\n${CHAT}\n${SHIP}`].join('\n\n')
 
 // The synced skill is left out, as the engine's own command list leaves it out.
-const COMMANDS = ['zellij:zellij', 'craig-core:gpt-briefing', 'claude-api', 'ship-local', 'apps/web:deploy', 'bare', 'a', 'b', 'c', 'help']
+const COMMANDS = ['zellij:zellij', 'craig-core:gpt-briefing', 'craig-core:chat-instructions','claude-api', 'ship-local', 'apps/web:deploy', 'bare', 'a', 'b', 'c', 'help']
 const shorten = (text: string): string | undefined => shortenSkillList(text, new Set(COMMANDS))
+
+/** Agent types that run no Claude route: their list stays whole. */
+const KEEP_DESCRIPTIONS = ['craig-core:project-steward', 'craig-core:worker', 'gpt-sol', 'deepseek-flash', 'web-fetch', 'Explore', 'Plan', 'claude', 'fork']
 
 function world(on: On, listFails = false, commandsFail = false): string[] {
   const logs: string[] = []
   on('command.list', () => (commandsFail ? { deny: 'no commands' } : { value: COMMANDS.map(name => ({ name, description: '', source: 'user' })) }) as never)
   on('agent.list', () => {
     if (listFails) return { deny: 'no agents to list' } as never
-    const types = ['craig-core:opus', 'craig-core:sonnet', 'craig-core:haiku', 'craig-core:fable', 'craig-core:project-steward', 'gpt-sol', 'web-fetch']
+    const types = ['general-purpose', ...KEEP_DESCRIPTIONS]
     const agents = types.map(type => ({ id: `id-${type}`, type }))
-    return { value: [...agents, { id: 'mate-1', type: 'craig-core:opus' }, { id: 'mate-2', type: 'gpt-sol' }] } as never
+    return { value: [...agents, { id: 'mate-1', type: 'general-purpose' }, { id: 'mate-2', type: 'gpt-sol' }] } as never
   })
   on('prompt.attachment', (_$, e) => ({ text: e.text }))
   on('ui.log', (_$, e) => {
@@ -70,14 +75,12 @@ const start = ($: Engine, agent_id: string, agent_type: string): Promise<unknown
   $.classic.SubagentStart({ hook_event_name: 'SubagentStart', session_id: 's', transcript_path: '/t', cwd: '/work', agent_id, agent_type } as never)
 
 describe('the skill list', () => {
-  for (const type of ['craig-core:opus', 'craig-core:sonnet', 'craig-core:haiku', 'craig-core:fable']) {
-    test(`${type} gets the names`, async ($, on) => {
-      const logs = world(on)
-      expect(await attached($, `id-${type}`)).toBe(SHORT)
-      expect(logs.some(l => l.includes(`skill_listing ${type}`))).toBe(true)
-    })
-  }
-  for (const type of ['craig-core:project-steward', 'gpt-sol', 'web-fetch']) {
+  test('general-purpose gets the names', async ($, on) => {
+    const logs = world(on)
+    expect(await attached($, 'id-general-purpose')).toBe(SHORT)
+    expect(logs.some(l => l.includes('skill_listing general-purpose'))).toBe(true)
+  })
+  for (const type of KEEP_DESCRIPTIONS) {
     test(`${type} keeps the descriptions`, async ($, on) => {
       world(on)
       expect(await attached($, `id-${type}`)).toBe(LIST)
@@ -89,12 +92,12 @@ describe('the skill list', () => {
   })
   test('other attachments are left alone', async ($, on) => {
     world(on)
-    expect(await attached($, 'id-craig-core:opus', LIST, 'mcp_instructions_delta')).toBe(LIST)
+    expect(await attached($, 'id-general-purpose', LIST, 'mcp_instructions_delta')).toBe(LIST)
   })
   test("a Workflow's agent, which is not listed, gets the names by the type it started with", async ($, on) => {
     world(on)
     startable(on)
-    await start($, 'wf-1', 'craig-core:opus')
+    await start($, 'wf-1', 'general-purpose')
     await start($, 'wf-2', 'gpt-sol')
     expect(await attached($, 'wf-1')).toBe(SHORT)
     expect(await attached($, 'wf-2')).toBe(LIST)
@@ -103,14 +106,14 @@ describe('the skill list', () => {
     world(on)
     on('classic.SubagentStart', () => ({}))
     on('session.root', () => ({ deny: 'no session root' }) as never)
-    await start($, 'wf-3', 'craig-core:opus')
+    await start($, 'wf-3', 'general-purpose')
     expect(await attached($, 'wf-3')).toBe(SHORT)
   })
   test('a teammate starts under its name: its listed type decides', async ($, on) => {
     world(on)
     startable(on)
     await start($, 'mate-1', 'scout')
-    await start($, 'mate-2', 'craig-core:opus')
+    await start($, 'mate-2', 'general-purpose')
     expect(await attached($, 'mate-1')).toBe(SHORT)
     expect(await attached($, 'mate-2')).toBe(LIST)
   })
@@ -121,22 +124,22 @@ describe('the skill list', () => {
   })
   test('when the agents cannot be listed the descriptions stay, and the log says so', async ($, on) => {
     const logs = world(on, true)
-    expect(await attached($, 'id-craig-core:opus')).toBe(LIST)
+    expect(await attached($, 'id-general-purpose')).toBe(LIST)
     expect(logs.some(l => l.includes('could not shorten'))).toBe(true)
   })
   test('when the commands cannot be listed the descriptions stay, and the log says so', async ($, on) => {
     const logs = world(on, false, true)
-    expect(await attached($, 'id-craig-core:opus')).toBe(LIST)
+    expect(await attached($, 'id-general-purpose')).toBe(LIST)
     expect(logs.some(l => l.includes('could not shorten'))).toBe(true)
   })
   test('an unknown format is left alone, and the log says so', async ($, on) => {
     const logs = world(on)
-    expect(await attached($, 'id-craig-core:opus', 'Skills: a, b')).toBe('Skills: a, b')
+    expect(await attached($, 'id-general-purpose', 'Skills: a, b')).toBe('Skills: a, b')
     expect(logs.some(l => l.includes('not a list to shorten'))).toBe(true)
   })
   test('a list already shortened is sent again as it is', async ($, on) => {
     world(on)
-    expect(await attached($, 'id-craig-core:opus', SHORT)).toBe(SHORT)
+    expect(await attached($, 'id-general-purpose', SHORT)).toBe(SHORT)
   })
 })
 
@@ -164,7 +167,7 @@ describe('shortenSkillList', () => {
     expect(shorten('')).toBe(undefined)
     expect(shorten(`${LEAD}\n\n${BRIEFING}`)).toBe(undefined)
   })
-  test('the four Claude routes only', () => {
-    expect(['craig-core:opus', 'craig-core:project-steward', 'gpt-sol', 'opus'].map(isClaudeRoute)).toEqual([true, false, false, false])
+  test('the general-purpose agent only', () => {
+    expect(['general-purpose', 'craig-core:project-steward', 'gpt-sol', 'opus'].map(isClaudeRoute)).toEqual([true, false, false, false])
   })
 })

@@ -1,0 +1,9 @@
+{
+  "name": "craig-core-hooks",
+  "description": "Craig's instructions, loaded by role (main session or sub-agent) and project type (git, code, TypeScript, Hugo) by a hooks module, plus the check of every Agent call's model and effort. A plugin of its own because Claude chat refuses any plugin that has hooks: craig-core holds the skills and agents",
+  "author": {
+    "name": "hughescr",
+    "url": "https://github.com/hughescr"
+  },
+  "repository": "https://github.com/hughescr/claude-code-config"
+}

@@ -1,6 +1,6 @@
 # TypeScript Plugin
 
-A compiler guard and a language server for TypeScript projects. Craig's rules for TypeScript work are not here: craig-core loads its `TYPESCRIPT.md` in the projects that this plugin's guard applies in.
+A compiler guard and a language server for TypeScript projects. Craig's rules for TypeScript work are not here: craig-core-hooks loads its `TYPESCRIPT.md` in the projects that this plugin's guard applies in.
 
 ## Hooks
 

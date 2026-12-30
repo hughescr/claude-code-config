@@ -298,11 +298,11 @@ export async function projectPart($: Dollar, role: Role, dirs: readonly string[]
   return parts.find(part => part !== undefined)
 }
 
-const commonSuffix = `/craig-core/${INSTRUCTIONS_DIR}/${COMMON_FILE}`
+const commonSuffix = `/craig-core-hooks/${INSTRUCTIONS_DIR}/${COMMON_FILE}`
 
 /**
  * True when the conversation's own user-tier instruction files already hold craig-core's common file: one is (or
- * links to) any craig-core `COMMON-CLAUDE.md` (Craig's Mac, where the plugin may run from a cached copy), or has its
+ * links to) any craig-core-hooks `COMMON-CLAUDE.md` (Craig's Mac, where the plugin may run from a cached copy), or has its
  * text. Project, local and memory files never count.
  */
 export async function hasNativeCommon($: Dollar, files: readonly InstructionFile[], common: Loaded): Promise<boolean> {
@@ -315,7 +315,7 @@ export async function hasNativeCommon($: Dollar, files: readonly InstructionFile
 
 /**
  * The same question without the conversation's instruction files, for a sub-agent started while they are unknown:
- * `$HOME/.claude/CLAUDE.md` links to a craig-core common file or has its text, as the shell fallback checks.
+ * `$HOME/.claude/CLAUDE.md` links to a craig-core-hooks common file or has its text, as the shell fallback checks.
  */
 export async function userHasNativeCommon($: Dollar, common: Loaded): Promise<boolean> {
   const home = await $.env.get('HOME').catch(() => undefined)
