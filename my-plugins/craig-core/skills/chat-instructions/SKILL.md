@@ -5,7 +5,7 @@ description: "Craig's working rules for Claude chat (claude.ai or the Claude app
 
 # Craig's rules for Claude chat
 
-These rules are for the main agent of a Claude chat. If you are a sub-agent, or if a hook has given you Craig's MAIN-CLAUDE.md instructions (then this is Claude Code), stop here and ignore the rest: you have your own rules. Otherwise follow them for the whole conversation. "I" and "me" mean Craig.
+You are the main agent of a Claude chat: follow these rules for the whole conversation. "I" and "me" mean Craig. If this skill was loaded elsewhere by mistake, your other instructions win over it: a sub-agent's brief and house rules, or the MAIN-CLAUDE.md that a hook gives in Claude Code.
 
 ## Communication
 
