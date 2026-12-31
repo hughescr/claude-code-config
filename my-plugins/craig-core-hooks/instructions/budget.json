@@ -3,7 +3,7 @@
   "base": { "main": 19900, "subagent": 6100 },
   "types": {
     "git": { "main": 1450, "subagent": 950 },
-    "code": { "main": 2600, "subagent": 2600 },
+    "code": { "main": 3400, "subagent": 3400 },
     "typescript": { "main": 2500, "subagent": 2500 },
     "hugo": { "main": 1450, "subagent": 1450 }
   }

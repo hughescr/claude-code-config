@@ -6,6 +6,15 @@ Use current versions of tools and dependencies and do not pin them. Do not commi
 
 Unit tests never wait in real time: use a fake clock or signal the event. Do not write or keep a test that is skipped, accepts an unexpected error, or cannot fail. Fix it so that it runs and fails when the behaviour is wrong; delete it if it tests nothing or duplicates other coverage. If that is outside your brief, report it.
 
+When a test is awkward to write, or a mutant survives mutation testing, do the first of these that applies:
+
+1. The code is wrong: fix it, and test the correct behaviour.
+2. The code is more complicated than its job needs: simplify it. You may drop an edge case that cannot happen or does not matter; say so in the commit message.
+3. A real input or failure, however rare, would give a different result outside the module: test that.
+4. None of these: write no test. Suppress that one mutant with its specific reason, and have a different model review the reason before the commit.
+
+Never write a test that needs an input that cannot occur, or that requires behaviour we do not want.
+
 ## Code search
 
 Text search (`grep`, the Grep tool) is right for names and strings. Use `ast-grep` (`ast-grep run -p '<pattern>' -l <lang> <path>`) when the question is about code shape: it matches syntax nodes, ignores comments and strings, and prints the whole matching node. Reach for it instead of:
